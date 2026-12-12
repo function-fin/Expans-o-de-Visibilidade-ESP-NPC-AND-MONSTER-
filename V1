@@ -1,3 +1,6 @@
+-- Expansão de Visibilidade Paranormal (Universal NPC & Creature ESP)
+-- Interface autocontida em Luau puro (sem bibliotecas externas)
+
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
@@ -35,7 +38,7 @@ local State = {
 }
 
 local toggleVisualUpdaters = {}
-local trackedModels = {} -- [Model] = { Highlight = Highlight, Billboard = BillboardGui, Label = TextLabel, Category = string }
+local trackedModels = {} -- [Model] = { Highlight = Highlight, Billboard = BillboardGui, Label = TextLabel, Category = string, HpValue = number? }
 local connections = {}
 
 local function trackConnection(conn)
@@ -107,7 +110,7 @@ local function makeDraggable(dragHandle, targetFrame, onTapCallback)
 end
 
 ----------------------------------------------------------------------
--- CONSTRUÇÃO DA INTERFACE (FIEL À IMAGEM + FONTE ARCADE PIXEL)
+-- CONSTRUÇÃO DA INTERFACE (NOVO LAYOUT DA PRIMEIRA IMAGEM)
 ----------------------------------------------------------------------
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "ParanormalVisibilityUI"
@@ -119,7 +122,7 @@ screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local rootScale = Instance.new("UIScale")
 rootScale.Name = "PlatformScale"
-rootScale.Scale = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and 1.0 or 1.38
+rootScale.Scale = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and 0.96 or 1.28
 rootScale.Parent = screenGui
 
 -- Botão externo de abrir/fechar (aumentado, sem fundo/caixa, apenas imagem limpa)
@@ -134,11 +137,11 @@ externalButton.ScaleType = Enum.ScaleType.Fit
 externalButton.ZIndex = 20
 externalButton.Parent = screenGui
 
--- Janela Principal (proporção fiel à imagem)
+-- Janela Principal (tamanho e proporção da primeira imagem)
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainPanel"
-mainFrame.Size = UDim2.new(0, 586, 0, 292)
-mainFrame.Position = UDim2.new(0.5, -293, 0.5, -146)
+mainFrame.Size = UDim2.new(0, 548, 0, 316)
+mainFrame.Position = UDim2.new(0.5, -274, 0.5, -158)
 mainFrame.BackgroundColor3 = Color3.fromRGB(6, 6, 8)
 mainFrame.BackgroundTransparency = 0.02
 mainFrame.BorderSizePixel = 0
@@ -151,9 +154,9 @@ mainCorner.CornerRadius = UDim.new(0, 12)
 mainCorner.Parent = mainFrame
 
 local mainStroke = Instance.new("UIStroke")
-mainStroke.Color = Color3.fromRGB(240, 240, 245)
+mainStroke.Color = Color3.fromRGB(245, 245, 250)
 mainStroke.Thickness = 1.6
-mainStroke.Transparency = 0.08
+mainStroke.Transparency = 0.05
 mainStroke.Parent = mainFrame
 
 local innerFrameBorder = Instance.new("Frame")
@@ -169,72 +172,71 @@ innerCorner.CornerRadius = UDim.new(0, 9)
 innerCorner.Parent = innerFrameBorder
 
 local innerStroke = Instance.new("UIStroke")
-innerStroke.Color = Color3.fromRGB(200, 200, 208)
+innerStroke.Color = Color3.fromRGB(215, 215, 222)
 innerStroke.Thickness = 1
-innerStroke.Transparency = 0.35
+innerStroke.Transparency = 0.25
 innerStroke.Parent = innerFrameBorder
 
--- Coluna Esquerda (Cabeçalho, 4 Toggles e Nota Inferior)
-local leftColumn = Instance.new("Frame")
-leftColumn.Name = "LeftColumn"
-leftColumn.Size = UDim2.new(0.605, -5, 1, -8)
-leftColumn.Position = UDim2.new(0, 4, 0, 4)
-leftColumn.BackgroundTransparency = 1
-leftColumn.ZIndex = 7
-leftColumn.Parent = innerFrameBorder
-
--- Barra de arraste no topo da coluna esquerda
-local dragBar = Instance.new("Frame")
-dragBar.Name = "DragBar"
-dragBar.Size = UDim2.new(1, 0, 0, 56)
-dragBar.Position = UDim2.new(0, 0, 0, 0)
-dragBar.BackgroundTransparency = 1
-dragBar.Active = true
-dragBar.ZIndex = 8
-dragBar.Parent = leftColumn
-
-local accentBar = Instance.new("Frame")
-accentBar.Size = UDim2.new(0, 2.5, 0, 19)
-accentBar.Position = UDim2.new(0, 5, 0, 4)
-accentBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-accentBar.BorderSizePixel = 0
-accentBar.ZIndex = 9
-accentBar.Parent = dragBar
+-- Cabeçalho centralizado com linha horizontal abaixo
+local headerSection = Instance.new("Frame")
+headerSection.Name = "HeaderSection"
+headerSection.Size = UDim2.new(1, -12, 0, 74)
+headerSection.Position = UDim2.new(0, 6, 0, 4)
+headerSection.BackgroundTransparency = 1
+headerSection.Active = true
+headerSection.ZIndex = 8
+headerSection.Parent = innerFrameBorder
 
 local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(1, -16, 0, 21)
-titleLabel.Position = UDim2.new(0, 13, 0, 3)
+titleLabel.Size = UDim2.new(1, 0, 0, 22)
+titleLabel.Position = UDim2.new(0, 0, 0, 2)
 titleLabel.BackgroundTransparency = 1
 titleLabel.Font = PIXEL_FONT
 titleLabel.Text = "Expansão de Visibilidade Paranormal"
 titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-titleLabel.TextSize = 13
-titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.TextSize = 13.5
+titleLabel.TextXAlignment = Enum.TextXAlignment.Center
 titleLabel.ZIndex = 9
-titleLabel.Parent = dragBar
+titleLabel.Parent = headerSection
+
+local headerDivider = Instance.new("Frame")
+headerDivider.Size = UDim2.new(1, -4, 0, 1.5)
+headerDivider.Position = UDim2.new(0, 2, 0, 27)
+headerDivider.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
+headerDivider.BorderSizePixel = 0
+headerDivider.ZIndex = 9
+headerDivider.Parent = headerSection
 
 local subtitleLabel = Instance.new("TextLabel")
-subtitleLabel.Size = UDim2.new(1, -10, 0, 28)
-subtitleLabel.Position = UDim2.new(0, 5, 0, 25)
+subtitleLabel.Size = UDim2.new(1, -8, 0, 42)
+subtitleLabel.Position = UDim2.new(0, 4, 0, 32)
 subtitleLabel.BackgroundTransparency = 1
 subtitleLabel.Font = PIXEL_FONT
-subtitleLabel.Text = "Revele todas as criaturas e NPCs do jogo ao ativar as funções. Identifique e visualize NPCs inofensivos, passivos e hostis de farm."
-subtitleLabel.TextColor3 = Color3.fromRGB(190, 190, 198)
+subtitleLabel.Text = "Revele todas as criaturas e NPCs do jogo ao ativar as funções. Restringe e visualiza NPCs inofensivos, passivos e hostis de farm."
+subtitleLabel.TextColor3 = Color3.fromRGB(205, 205, 212)
 subtitleLabel.TextSize = 8.5
 subtitleLabel.TextWrapped = true
 subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 subtitleLabel.TextYAlignment = Enum.TextYAlignment.Top
 subtitleLabel.ZIndex = 9
-subtitleLabel.Parent = dragBar
+subtitleLabel.Parent = headerSection
 
--- Container das linhas de toggle
+-- Área central dividida em Coluna Esquerda (4 Toggles) e Coluna Direita (Pré-Visualização)
+local bodySection = Instance.new("Frame")
+bodySection.Name = "BodySection"
+bodySection.Size = UDim2.new(1, -12, 0, 184)
+bodySection.Position = UDim2.new(0, 6, 0, 80)
+bodySection.BackgroundTransparency = 1
+bodySection.ZIndex = 8
+bodySection.Parent = innerFrameBorder
+
 local rowsContainer = Instance.new("Frame")
 rowsContainer.Name = "RowsContainer"
-rowsContainer.Size = UDim2.new(1, -4, 0, 166)
-rowsContainer.Position = UDim2.new(0, 3, 0, 56)
+rowsContainer.Size = UDim2.new(0.615, -4, 1, 0)
+rowsContainer.Position = UDim2.new(0, 0, 0, 0)
 rowsContainer.BackgroundTransparency = 1
-rowsContainer.ZIndex = 8
-rowsContainer.Parent = leftColumn
+rowsContainer.ZIndex = 9
+rowsContainer.Parent = bodySection
 
 local rowsLayout = Instance.new("UIListLayout")
 rowsLayout.Padding = UDim.new(0, 4)
@@ -244,9 +246,9 @@ rowsLayout.Parent = rowsContainer
 local function createToggleRow(order, titleText, descText, stateKey, onToggleChange)
 	local row = Instance.new("Frame")
 	row.Name = "Row_" .. stateKey
-	row.Size = UDim2.new(1, 0, 0, 38.5)
-	row.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
-	row.BackgroundTransparency = 0.15
+	row.Size = UDim2.new(1, 0, 0, 43)
+	row.BackgroundColor3 = Color3.fromRGB(10, 10, 13)
+	row.BackgroundTransparency = 0.1
 	row.BorderSizePixel = 0
 	row.LayoutOrder = order
 	row.ZIndex = 9
@@ -257,48 +259,40 @@ local function createToggleRow(order, titleText, descText, stateKey, onToggleCha
 	rowCorner.Parent = row
 
 	local rowStroke = Instance.new("UIStroke")
-	rowStroke.Color = Color3.fromRGB(230, 230, 236)
-	rowStroke.Thickness = 1
-	rowStroke.Transparency = 0.45
+	rowStroke.Color = Color3.fromRGB(235, 235, 240)
+	rowStroke.Thickness = 1.1
+	rowStroke.Transparency = 0.25
 	rowStroke.Parent = row
 
-	local leftAccent = Instance.new("Frame")
-	leftAccent.Size = UDim2.new(0, 2, 0, 20)
-	leftAccent.Position = UDim2.new(0, 6, 0.5, -10)
-	leftAccent.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
-	leftAccent.BorderSizePixel = 0
-	leftAccent.ZIndex = 10
-	leftAccent.Parent = row
-
 	local rTitle = Instance.new("TextLabel")
-	rTitle.Size = UDim2.new(1, -72, 0, 15)
-	rTitle.Position = UDim2.new(0, 14, 0, 4)
+	rTitle.Size = UDim2.new(1, -68, 0, 16)
+	rTitle.Position = UDim2.new(0, 10, 0, 5)
 	rTitle.BackgroundTransparency = 1
 	rTitle.Font = PIXEL_FONT
 	rTitle.Text = titleText
-	rTitle.TextColor3 = Color3.fromRGB(250, 250, 252)
-	rTitle.TextSize = 10
+	rTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	rTitle.TextSize = 9.5
 	rTitle.TextXAlignment = Enum.TextXAlignment.Left
 	rTitle.ZIndex = 10
 	rTitle.Parent = row
 
 	local rDesc = Instance.new("TextLabel")
-	rDesc.Size = UDim2.new(1, -72, 0, 14)
-	rDesc.Position = UDim2.new(0, 14, 0, 19.5)
+	rDesc.Size = UDim2.new(1, -68, 0, 15)
+	rDesc.Position = UDim2.new(0, 10, 0, 22)
 	rDesc.BackgroundTransparency = 1
 	rDesc.Font = PIXEL_FONT
 	rDesc.Text = descText
-	rDesc.TextColor3 = Color3.fromRGB(165, 165, 174)
-	rDesc.TextSize = 8
+	rDesc.TextColor3 = Color3.fromRGB(175, 175, 184)
+	rDesc.TextSize = 7.6
 	rDesc.TextXAlignment = Enum.TextXAlignment.Left
 	rDesc.ZIndex = 10
 	rDesc.Parent = row
 
 	-- Switch visual à direita
 	local switchBg = Instance.new("Frame")
-	switchBg.Size = UDim2.new(0, 42, 0, 20)
-	switchBg.Position = UDim2.new(1, -50, 0.5, -10)
-	switchBg.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+	switchBg.Size = UDim2.new(0, 44, 0, 21)
+	switchBg.Position = UDim2.new(1, -52, 0.5, -10.5)
+	switchBg.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
 	switchBg.BorderSizePixel = 0
 	switchBg.ZIndex = 10
 	switchBg.Parent = row
@@ -308,15 +302,15 @@ local function createToggleRow(order, titleText, descText, stateKey, onToggleCha
 	switchCorner.Parent = switchBg
 
 	local switchStroke = Instance.new("UIStroke")
-	switchStroke.Color = Color3.fromRGB(220, 220, 228)
-	switchStroke.Thickness = 1
-	switchStroke.Transparency = 0.35
+	switchStroke.Color = Color3.fromRGB(230, 230, 238)
+	switchStroke.Thickness = 1.1
+	switchStroke.Transparency = 0.2
 	switchStroke.Parent = switchBg
 
 	local knob = Instance.new("Frame")
 	knob.Size = UDim2.new(0, 15, 0, 15)
-	knob.Position = UDim2.new(0, 2.5, 0.5, -7.5)
-	knob.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
+	knob.Position = UDim2.new(0, 3, 0.5, -7.5)
+	knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	knob.BorderSizePixel = 0
 	knob.ZIndex = 11
 	knob.Parent = switchBg
@@ -328,15 +322,15 @@ local function createToggleRow(order, titleText, descText, stateKey, onToggleCha
 	local function refreshVisual()
 		local active = State[stateKey]
 		if active then
-			switchBg.BackgroundColor3 = Color3.fromRGB(235, 235, 240)
-			knob.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
-			knob.Position = UDim2.new(1, -17.5, 0.5, -7.5)
-			rowStroke.Transparency = 0.15
+			switchBg.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
+			knob.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+			knob.Position = UDim2.new(1, -18, 0.5, -7.5)
+			rowStroke.Transparency = 0.08
 		else
-			switchBg.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
-			knob.BackgroundColor3 = Color3.fromRGB(250, 250, 252)
-			knob.Position = UDim2.new(0, 2.5, 0.5, -7.5)
-			rowStroke.Transparency = 0.45
+			switchBg.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+			knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			knob.Position = UDim2.new(0, 3, 0.5, -7.5)
+			rowStroke.Transparency = 0.25
 		end
 	end
 
@@ -385,34 +379,69 @@ createToggleRow(4, "Mostrar Todos os NPCs", "Ativa a visibilidade completa no ma
 	refreshAllVisuals()
 end)
 
--- Nota informativa inferior
+-- Quadro Direito (Pré-Visualização limpa pelo ID 73392452778730)
+local rightPreviewBox = Instance.new("Frame")
+rightPreviewBox.Name = "RightPreviewBox"
+rightPreviewBox.Size = UDim2.new(0.385, -4, 1, 0)
+rightPreviewBox.Position = UDim2.new(0.615, 4, 0, 0)
+rightPreviewBox.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+rightPreviewBox.BackgroundTransparency = 0.08
+rightPreviewBox.BorderSizePixel = 0
+rightPreviewBox.ZIndex = 9
+rightPreviewBox.Parent = bodySection
+
+local previewCorner = Instance.new("UICorner")
+previewCorner.CornerRadius = UDim.new(0, 8)
+previewCorner.Parent = rightPreviewBox
+
+local previewStroke = Instance.new("UIStroke")
+previewStroke.Color = Color3.fromRGB(235, 235, 240)
+previewStroke.Thickness = 1.2
+previewStroke.Transparency = 0.2
+previewStroke.Parent = rightPreviewBox
+
+local previewImage = Instance.new("ImageLabel")
+previewImage.Name = "PreviewArtwork"
+previewImage.Size = UDim2.new(1, -6, 1, -6)
+previewImage.Position = UDim2.new(0, 3, 0, 3)
+previewImage.BackgroundTransparency = 1
+previewImage.Image = PREVIEW_IMAGE_ID
+previewImage.ScaleType = Enum.ScaleType.Stretch
+previewImage.ZIndex = 10
+previewImage.Parent = rightPreviewBox
+
+local previewArtCorner = Instance.new("UICorner")
+previewArtCorner.CornerRadius = UDim.new(0, 6)
+previewArtCorner.Parent = previewImage
+
+-- Caixa informativa inferior
 local footerNote = Instance.new("Frame")
 footerNote.Name = "FooterNote"
-footerNote.Size = UDim2.new(1, -4, 0, 30)
-footerNote.Position = UDim2.new(0, 3, 1, -31)
-footerNote.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
-footerNote.BackgroundTransparency = 0.2
+footerNote.Size = UDim2.new(1, -12, 0, 32)
+footerNote.Position = UDim2.new(0, 6, 1, -36)
+footerNote.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+footerNote.BackgroundTransparency = 0.12
 footerNote.BorderSizePixel = 0
 footerNote.ZIndex = 9
-footerNote.Parent = leftColumn
+footerNote.Parent = innerFrameBorder
 
 local footerCorner = Instance.new("UICorner")
-footerCorner.CornerRadius = UDim.new(0, 7)
+footerCorner.CornerRadius = UDim.new(0, 8)
 footerCorner.Parent = footerNote
 
 local footerStroke = Instance.new("UIStroke")
-footerStroke.Color = Color3.fromRGB(220, 220, 228)
-footerStroke.Thickness = 1
-footerStroke.Transparency = 0.45
+footerStroke.Color = Color3.fromRGB(235, 235, 240)
+footerStroke.Thickness = 1.1
+footerStroke.Transparency = 0.25
 footerStroke.Parent = footerNote
 
 local infoBadge = Instance.new("TextLabel")
-infoBadge.Size = UDim2.new(0, 16, 0, 16)
-infoBadge.Position = UDim2.new(0, 8, 0.5, -8)
-infoBadge.BackgroundColor3 = Color3.fromRGB(245, 245, 250)
+infoBadge.Size = UDim2.new(0, 18, 0, 18)
+infoBadge.Position = UDim2.new(0, 10, 0.5, -9)
+infoBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 infoBadge.Text = "i"
 infoBadge.Font = PIXEL_FONT
-infoBadge.TextSize = 10
+infoBadge.TextSize = 11
 infoBadge.TextColor3 = Color3.fromRGB(10, 10, 14)
 infoBadge.ZIndex = 10
 infoBadge.Parent = footerNote
@@ -422,52 +451,17 @@ badgeCorner.CornerRadius = UDim.new(1, 0)
 badgeCorner.Parent = infoBadge
 
 local footerText = Instance.new("TextLabel")
-footerText.Size = UDim2.new(1, -32, 1, -2)
-footerText.Position = UDim2.new(0, 30, 0, 1)
+footerText.Size = UDim2.new(1, -38, 1, -2)
+footerText.Position = UDim2.new(0, 34, 0, 1)
 footerText.BackgroundTransparency = 1
 footerText.Font = PIXEL_FONT
 footerText.Text = "As entidades serão destacadas com contorno para facilitar a visualização."
-footerText.TextColor3 = Color3.fromRGB(190, 190, 198)
+footerText.TextColor3 = Color3.fromRGB(205, 205, 212)
 footerText.TextSize = 8
 footerText.TextWrapped = true
 footerText.TextXAlignment = Enum.TextXAlignment.Left
 footerText.ZIndex = 10
 footerText.Parent = footerNote
-
--- Coluna Direita (Caixa de Pré-Visualização com imagem 73392452778730 limpa)
-local rightColumn = Instance.new("Frame")
-rightColumn.Name = "RightPreviewColumn"
-rightColumn.Size = UDim2.new(0.395, -2, 1, -8)
-rightColumn.Position = UDim2.new(0.605, 3, 0, 4)
-rightColumn.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-rightColumn.BackgroundTransparency = 0.08
-rightColumn.BorderSizePixel = 0
-rightColumn.ZIndex = 7
-rightColumn.Parent = innerFrameBorder
-
-local previewCorner = Instance.new("UICorner")
-previewCorner.CornerRadius = UDim.new(0, 9)
-previewCorner.Parent = rightColumn
-
-local previewStroke = Instance.new("UIStroke")
-previewStroke.Color = Color3.fromRGB(235, 235, 240)
-previewStroke.Thickness = 1.2
-previewStroke.Transparency = 0.25
-previewStroke.Parent = rightColumn
-
-local previewImage = Instance.new("ImageLabel")
-previewImage.Name = "PreviewArtwork"
-previewImage.Size = UDim2.new(1, -6, 1, -6)
-previewImage.Position = UDim2.new(0, 3, 0, 3)
-previewImage.BackgroundTransparency = 1
-previewImage.Image = PREVIEW_IMAGE_ID
-previewImage.ScaleType = Enum.ScaleType.Stretch
-previewImage.ZIndex = 8
-previewImage.Parent = rightColumn
-
-local previewArtCorner = Instance.new("UICorner")
-previewArtCorner.CornerRadius = UDim.new(0, 6)
-previewArtCorner.Parent = previewImage
 
 ----------------------------------------------------------------------
 -- ENCERRAMENTO COMPLETO DO SCRIPT (DUPLO CLIQUE / DUPLO TOQUE RÁPIDO)
@@ -507,7 +501,7 @@ local lastTapTime = 0
 local DOUBLE_TAP_WINDOW = 0.35
 local singleTapTimer = nil
 
-makeDraggable(dragBar, mainFrame)
+makeDraggable(headerSection, mainFrame)
 makeDraggable(externalButton, externalButton, function()
 	if State.Encerrado then return end
 
