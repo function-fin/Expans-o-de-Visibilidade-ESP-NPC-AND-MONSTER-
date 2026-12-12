@@ -1,11 +1,12 @@
--- Expansão de Visibilidade Paranormal (Universal NPC & Creature ESP)
--- Base de proporções 420x310, preto/branco, fonte Arcade Pixel e ESP de borda branca fina
+-- Expansão de Visibilidade Paranormal (INSPECIONAR Entities)
+-- Base de proporções 420x310, preto/branco, fonte Arcade Pixel e ESP dinâmico
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
 local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -14,6 +15,10 @@ local PREVIEW_ASSET_ID = "rbxassetid://73392452778730"
 local EXTERNAL_BTN_ID = "rbxassetid://102171223014145"
 local CLICK_SOUND_ID = "rbxassetid://118415301510285"
 local PIXEL_FONT = Enum.Font.Arcade
+
+-- Limite de distância (em studs) para o Monstro virar pilar de luz até os céus
+local MONSTER_BEAM_DISTANCE = 140
+local MONSTER_BEAM_HEIGHT = 950
 
 local function Create(className, parent, props, corner, stroke)
 	local obj = Instance.new(className)
@@ -62,8 +67,8 @@ local State = {
 }
 
 local toggleVisualUpdaters = {}
-local trackedModels = {} -- [Model] = { Highlight = Highlight, Billboard = BillboardGui, Label = TextLabel, Category = string, HpValue = number? }
-local movementMemory = {} -- [Model] = { AnchorPos = Vector3, LastPos = Vector3, MaxSpan = number, TotalTravel = number }
+local trackedModels = {} -- [Model] = { Highlight, Billboard, PillLabel, IconBox, ArrowLabel, BeamPart, BeamOutline, Category, HpValue }
+local movementMemory = {} -- [Model] = { AnchorPos, LastPos, MaxSpan, TotalTravel }
 local connections = {}
 
 local function trackConnection(conn)
@@ -177,7 +182,7 @@ local ExternalBtn = Create("ImageButton", ScreenGui, {
 })
 
 ----------------------------------------------------------------------
--- JANELA PRINCIPAL (PROPORÇÕES 420x310)
+-- JANELA PRINCIPAL (PROPORÇÕES 420x310 - LAYOUT ATUALIZADO)
 ----------------------------------------------------------------------
 local MainFrame = Create("Frame", ScreenGui, {
 	Name = "MainFrame",
@@ -194,7 +199,6 @@ local MainFrame = Create("Frame", ScreenGui, {
 	ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 })
 
--- Cabeçalho
 local TopHeader = Create("Frame", MainFrame, {
 	Name = "TopHeader",
 	Size = UDim2.new(1, -20, 0, 34),
@@ -209,9 +213,9 @@ local HeaderTitle = Create("TextLabel", TopHeader, {
 	Size = UDim2.new(1, 0, 1, 0),
 	Position = UDim2.new(0, 0, 0, 0),
 	BackgroundTransparency = 1,
-	Text = "Expansão de Visibilidade Paranormal",
+	Text = "INSPECIONAR Entities",
 	TextColor3 = Color3.fromRGB(255, 255, 255),
-	TextSize = 15,
+	TextSize = 20,
 	Font = PIXEL_FONT,
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextYAlignment = Enum.TextYAlignment.Center,
@@ -232,9 +236,9 @@ Create("TextLabel", MainFrame, {
 	Size = UDim2.new(1, -24, 0, 34),
 	Position = UDim2.new(0, 12, 0, 47),
 	BackgroundTransparency = 1,
-	Text = "Revele todas as criaturas e NPCs do jogo ao ativar as funções. Identifique e visualize NPCs inofensivos, passivos e hostis de farm.",
+	Text = "Use o INSPECIONAR para visualizar os NPCs do jogo ao ativar as funções. Torna possível a visualização das Creatures como NPCs inofensivos, passivos e Monstros.",
 	TextColor3 = Color3.fromRGB(235, 235, 235),
-	TextSize = 8.5,
+	TextSize = 8.2,
 	Font = PIXEL_FONT,
 	TextWrapped = true,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -242,7 +246,6 @@ Create("TextLabel", MainFrame, {
 	ZIndex = 12
 })
 
--- Área de Conteúdo (Esquerda: 4 Toggles | Direita: Pré-Visualização Limpa)
 local ContentArea = Create("Frame", MainFrame, {
 	Name = "ContentArea",
 	Size = UDim2.new(1, -24, 0, 178),
@@ -263,7 +266,7 @@ local TogglesLayout = Instance.new("UIListLayout", LeftToggles)
 TogglesLayout.SortOrder = Enum.SortOrder.LayoutOrder
 TogglesLayout.Padding = UDim.new(0, 4)
 
-local function refreshAllVisuals() end -- declarada adiante
+local function refreshAllVisuals() end
 
 local function AddToggleRow(order, titleText, descText, stateKey, onToggleChange)
 	local row = Create("Frame", LeftToggles, {
@@ -285,7 +288,7 @@ local function AddToggleRow(order, titleText, descText, stateKey, onToggleChange
 		BackgroundTransparency = 1,
 		Text = titleText,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = 9.2,
+		TextSize = 8.4,
 		Font = PIXEL_FONT,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
@@ -367,11 +370,11 @@ AddToggleRow(1, "Mostrar NPCs Passivos", "Revela NPCs de diálogo e interação.
 	refreshAllVisuals()
 end)
 
-AddToggleRow(2, "Mostrar NPCs Hostis", "Revela monstros e criaturas hostis.", "Hostis", function()
+AddToggleRow(2, "Mostrar NPCs Hóstis", "Revela monstros e criaturas hostis.", "Hostis", function()
 	refreshAllVisuals()
 end)
 
-AddToggleRow(3, "Mostrar Chefes (Bosses)", "Revela chefes e inimigos de elite.", "Bosses", function()
+AddToggleRow(3, "Revelar Monstros Hóstis ( PERIGO ALTO )", "Revela inimigos de alto risco.", "Bosses", function()
 	refreshAllVisuals()
 end)
 
@@ -385,7 +388,6 @@ AddToggleRow(4, "Mostrar Todos os NPCs", "Ativa a visibilidade completa no mapa.
 	refreshAllVisuals()
 end)
 
--- Coluna Direita: Imagem limpa do ID 73392452778730
 local RightPreview = Create("Frame", ContentArea, {
 	Name = "RightPreview",
 	Size = UDim2.new(0.43, 0, 1, 0),
@@ -408,7 +410,6 @@ Create("ImageLabel", RightPreview, {
 	ZIndex = 13
 }, 4)
 
--- Caixa informativa inferior
 local NoteBox = Create("Frame", MainFrame, {
 	Name = "NoteBox",
 	Size = UDim2.new(1, -24, 0, 34),
@@ -453,6 +454,14 @@ Create("TextLabel", NoteBox, {
 ----------------------------------------------------------------------
 -- ENCERRAMENTO TOTAL NO DUPLO CLIQUE / DUPLO TOQUE NO BOTÃO EXTERNO
 ----------------------------------------------------------------------
+local function cleanupEntryVisuals(entry)
+	if not entry then return end
+	if entry.Highlight then entry.Highlight:Destroy() end
+	if entry.Billboard then entry.Billboard:Destroy() end
+	if entry.BeamPart then entry.BeamPart:Destroy() end
+	if entry.BeamOutline then entry.BeamOutline:Destroy() end
+end
+
 local function destroyScriptCompletely()
 	if State.Encerrado then return end
 	State.Encerrado = true
@@ -472,8 +481,7 @@ local function destroyScriptCompletely()
 	table.clear(connections)
 
 	for model, entry in pairs(trackedModels) do
-		if entry.Highlight then entry.Highlight:Destroy() end
-		if entry.Billboard then entry.Billboard:Destroy() end
+		cleanupEntryVisuals(entry)
 		trackedModels[model] = nil
 	end
 
@@ -522,7 +530,7 @@ makeDraggable(ExternalBtn, ExternalBtn, function()
 end)
 
 ----------------------------------------------------------------------
--- DETECÇÃO UNIVERSAL DE NPCS E ESP (BORDA BRANCA FINA)
+-- DETECÇÃO UNIVERSAL DE NPCS E ESP (SEGUNDA E TERCEIRA IMAGENS)
 ----------------------------------------------------------------------
 local function isPlayerModel(model)
 	if Players:GetPlayerFromCharacter(model) ~= nil then
@@ -623,45 +631,81 @@ local function classifyNPC(model)
 
 	local maxHealth = humanoid and humanoid.MaxHealth or 100
 	local walkSpeed = humanoid and humanoid.WalkSpeed or 0
-	local displayName = humanoid and humanoid.DisplayName or model.Name
-	local combinedNames = (model.Name .. " " .. displayName):lower()
-
 	local mem = updateMovementProfile(model, rootPart)
 	local roamingFreely = (mem.MaxSpan >= 42) or (mem.TotalTravel >= 85)
 
 	local promptFound = hasInteractionPrompt(model)
 	local combatFound = hasCombatIndicators(model)
 
-	-- NPC Passivo / Diálogo (inofensivo, sem sinal de combate)
 	if promptFound and not combatFound and maxHealth <= 200 and not roamingFreely then
 		local hpVal = (humanoid and humanoid.MaxHealth and humanoid.MaxHealth > 0) and math.floor(humanoid.MaxHealth) or 100
 		return "Passivos", hpVal
 	end
 
-	-- NPC Chefe / Monstro: anda livremente pelo mapa sem limitação de área/turno local
 	if roamingFreely and (combatFound or walkSpeed > 0 or maxHealth > 100) then
 		return "Bosses", nil
 	end
 
-	-- NPC Hostil: fica parado ou restrito a área/ciclo de turno local e pode ficar hostil ao se aproximar
 	if combatFound or maxHealth > 100 or walkSpeed > 0 then
-		return "Hostis", nil
+		local hpVal = (humanoid and humanoid.MaxHealth and humanoid.MaxHealth > 0) and math.floor(humanoid.MaxHealth) or nil
+		return "Hostis", hpVal
 	end
 
 	local hpVal = (humanoid and humanoid.MaxHealth and humanoid.MaxHealth > 0) and math.floor(humanoid.MaxHealth) or 100
 	return "Passivos", hpVal
 end
 
-local function formatEspText(category, hpValue)
+local function formatCategoryBadge(category, hpValue)
 	if category == "Passivos" then
-		local hp = hpValue or 100
-		return "Criatura Inofensiva HP: " .. tostring(hp)
+		return "( INOFENSIVO )"
 	elseif category == "Hostis" then
-		return "Criatura Hostil HP : desconhecido"
+		if hpValue and hpValue > 0 then
+			return "( HOSTIL ) HP: " .. tostring(hpValue)
+		end
+		return "( HOSTIL ) HP"
 	elseif category == "Bosses" then
-		return "Monstro HP: desconhecido"
+		return "( MONSTRO )"
 	end
-	return "Criatura Inofensiva HP: 100"
+	return "( INOFENSIVO )"
+end
+
+local function getCategoryGlyph(category)
+	if category == "Passivos" then
+		return "🛡"
+	elseif category == "Hostis" then
+		return "⚔"
+	elseif category == "Bosses" then
+		return "☠"
+	end
+	return "🛡"
+end
+
+local function createSkyBeam(model)
+	local outlinePart = Instance.new("Part")
+	outlinePart.Name = "MonsterSkyBeam_Border"
+	outlinePart.Anchored = true
+	outlinePart.CanCollide = false
+	outlinePart.CanQuery = false
+	outlinePart.CanTouch = false
+	outlinePart.Material = Enum.Material.Neon
+	outlinePart.Color = Color3.fromRGB(255, 255, 255)
+	outlinePart.Transparency = 0.1
+	outlinePart.Size = Vector3.new(2.2, MONSTER_BEAM_HEIGHT, 2.2)
+	outlinePart.Parent = espFolder
+
+	local corePart = Instance.new("Part")
+	corePart.Name = "MonsterSkyBeam_Core"
+	corePart.Anchored = true
+	corePart.CanCollide = false
+	corePart.CanQuery = false
+	corePart.CanTouch = false
+	corePart.Material = Enum.Material.SmoothPlastic
+	corePart.Color = Color3.fromRGB(0, 0, 0)
+	corePart.Transparency = 0
+	corePart.Size = Vector3.new(1.5, MONSTER_BEAM_HEIGHT, 1.5)
+	corePart.Parent = espFolder
+
+	return corePart, outlinePart
 end
 
 local function attachESP(model, category, hpValue)
@@ -676,6 +720,7 @@ local function attachESP(model, category, hpValue)
 	local adorneePart = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
 	if not adorneePart then return end
 
+	-- Borda branca fina ao redor da figura
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ParanormalWhiteBorder"
 	highlight.Adornee = model
@@ -685,38 +730,139 @@ local function attachESP(model, category, hpValue)
 	highlight.OutlineTransparency = 0.08
 	highlight.Parent = espFolder
 
+	-- Tag no estilo da segunda imagem: cápsula preta com borda branca + ícone + seta para baixo
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "ParanormalTag"
 	billboard.Adornee = adorneePart
-	billboard.Size = UDim2.new(0, 215, 0, 24)
-	billboard.StudsOffset = Vector3.new(0, 2.7, 0)
+	billboard.Size = UDim2.new(0, 190, 0, 56)
+	billboard.StudsOffset = Vector3.new(0, 3.2, 0)
 	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 350
+	billboard.MaxDistance = 450
 	billboard.Parent = espFolder
 
-	local label = Create("TextLabel", billboard, {
-		Name = "TagLabel",
-		Size = UDim2.new(1, 0, 1, 0),
+	local pill = Create("Frame", billboard, {
+		Name = "BadgePill",
+		Size = UDim2.new(1, -12, 0, 22),
+		Position = UDim2.new(0, 6, 0, 2),
 		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-		BackgroundTransparency = 0.25,
-		Font = PIXEL_FONT,
-		TextSize = 9,
-		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextScaled = false,
+		BackgroundTransparency = 0.05,
 		ZIndex = 10
-	}, 5, {
+	}, 11, {
 		Color = Color3.fromRGB(255, 255, 255),
-		Thickness = 0.8,
+		Thickness = 1.4,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	})
+
+	local pillLabel = Create("TextLabel", pill, {
+		Name = "CategoryText",
+		Size = UDim2.new(1, -8, 1, 0),
+		Position = UDim2.new(0, 4, 0, 0),
+		BackgroundTransparency = 1,
+		Font = PIXEL_FONT,
+		TextSize = 9.2,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextScaled = false,
+		ZIndex = 11
+	})
+
+	local iconBox = Create("TextLabel", billboard, {
+		Name = "GlyphIcon",
+		Size = UDim2.new(0, 20, 0, 16),
+		Position = UDim2.new(0.5, -10, 0, 24),
+		BackgroundTransparency = 1,
+		Font = PIXEL_FONT,
+		TextSize = 13,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextScaled = false,
+		ZIndex = 11
+	})
+
+	local arrowLabel = Create("TextLabel", billboard, {
+		Name = "PointerArrow",
+		Size = UDim2.new(0, 16, 0, 12),
+		Position = UDim2.new(0.5, -8, 0, 40),
+		BackgroundTransparency = 1,
+		Font = PIXEL_FONT,
+		TextSize = 10,
+		Text = "▼",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextScaled = false,
+		ZIndex = 11
+	})
+
+	local beamCore, beamBorder = createSkyBeam(model)
+	beamCore.Transparency = 1
+	beamBorder.Transparency = 1
 
 	trackedModels[model] = {
 		Highlight = highlight,
 		Billboard = billboard,
-		Label = label,
+		PillLabel = pillLabel,
+		IconBox = iconBox,
+		ArrowLabel = arrowLabel,
+		BeamPart = beamCore,
+		BeamOutline = beamBorder,
 		Category = category,
 		HpValue = hpValue,
 	}
+end
+
+local function getReferencePosition()
+	local char = LocalPlayer.Character
+	local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
+	if root then
+		return root.Position
+	end
+	local cam = Workspace.CurrentCamera
+	return cam and cam.CFrame.Position or Vector3.zero
+end
+
+local function updateEntryProximity(model, entry, shouldShow)
+	if not shouldShow then
+		entry.Highlight.Enabled = false
+		entry.Billboard.Enabled = false
+		if entry.BeamPart then entry.BeamPart.Transparency = 1 end
+		if entry.BeamOutline then entry.BeamOutline.Transparency = 1 end
+		return
+	end
+
+	local rootPart = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
+	local isFarMonster = false
+
+	if entry.Category == "Bosses" and rootPart then
+		local dist = (rootPart.Position - getReferencePosition()).Magnitude
+		isFarMonster = (dist >= MONSTER_BEAM_DISTANCE)
+	end
+
+	if isFarMonster and rootPart then
+		-- Distância longa em Monstro: vira pilar de luz preto com borda branca até os céus
+		entry.Highlight.Enabled = false
+		entry.Billboard.Enabled = false
+
+		local centerY = rootPart.Position.Y + (MONSTER_BEAM_HEIGHT * 0.5) - 2
+		local beamPos = Vector3.new(rootPart.Position.X, centerY, rootPart.Position.Z)
+
+		if entry.BeamOutline then
+			entry.BeamOutline.CFrame = CFrame.new(beamPos)
+			entry.BeamOutline.Transparency = 0.08
+		end
+		if entry.BeamPart then
+			entry.BeamPart.CFrame = CFrame.new(beamPos)
+			entry.BeamPart.Transparency = 0
+		end
+	else
+		-- Próximo ou categoria normal: restaura o ESP padrão
+		entry.Highlight.Enabled = true
+		entry.Billboard.Enabled = true
+		entry.Highlight.FillTransparency = 1
+		entry.Highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+		entry.Highlight.OutlineTransparency = 0.08
+		entry.PillLabel.Text = formatCategoryBadge(entry.Category, entry.HpValue)
+		entry.IconBox.Text = getCategoryGlyph(entry.Category)
+
+		if entry.BeamPart then entry.BeamPart.Transparency = 1 end
+		if entry.BeamOutline then entry.BeamOutline.Transparency = 1 end
+	end
 end
 
 local function scanWorkspace()
@@ -736,8 +882,7 @@ refreshAllVisuals = function()
 	if State.Encerrado then return end
 	for model, entry in pairs(trackedModels) do
 		if not model or not model.Parent then
-			if entry.Highlight then entry.Highlight:Destroy() end
-			if entry.Billboard then entry.Billboard:Destroy() end
+			cleanupEntryVisuals(entry)
 			trackedModels[model] = nil
 			movementMemory[model] = nil
 		else
@@ -747,15 +892,7 @@ refreshAllVisuals = function()
 				or (cat == "Hostis" and State.Hostis)
 				or (cat == "Bosses" and State.Bosses)
 
-			entry.Highlight.Enabled = shouldShow
-			entry.Billboard.Enabled = shouldShow
-
-			if shouldShow then
-				entry.Highlight.FillTransparency = 1
-				entry.Highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-				entry.Highlight.OutlineTransparency = 0.08
-				entry.Label.Text = formatEspText(cat, entry.HpValue)
-			end
+			updateEntryProximity(model, entry, shouldShow)
 		end
 	end
 end
@@ -771,6 +908,17 @@ trackConnection(Workspace.DescendantAdded:Connect(function(descendant)
 				refreshAllVisuals()
 			end
 		end)
+	end
+end))
+
+-- Atualiza distância da luz do Monstro em tempo real sem pesar o loop de varredura
+trackConnection(RunService.RenderStepped:Connect(function()
+	if State.Encerrado or not ScreenGui.Parent then return end
+	for model, entry in pairs(trackedModels) do
+		if model and model.Parent and entry.Category == "Bosses" then
+			local shouldShow = State.Todos or State.Bosses
+			updateEntryProximity(model, entry, shouldShow)
+		end
 	end
 end))
 
