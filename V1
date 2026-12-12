@@ -63,6 +63,7 @@ local State = {
 
 local toggleVisualUpdaters = {}
 local trackedModels = {} -- [Model] = { Highlight = Highlight, Billboard = BillboardGui, Label = TextLabel, Category = string, HpValue = number? }
+local movementMemory = {} -- [Model] = { AnchorPos = Vector3, LastPos = Vector3, MaxSpan = number, TotalTravel = number }
 local connections = {}
 
 local function trackConnection(conn)
@@ -407,7 +408,7 @@ Create("ImageLabel", RightPreview, {
 	ZIndex = 13
 }, 4)
 
--- Caixa informativa inferior (no padrão da NoteBox da referência)
+-- Caixa informativa inferior
 local NoteBox = Create("Frame", MainFrame, {
 	Name = "NoteBox",
 	Size = UDim2.new(1, -24, 0, 34),
@@ -475,6 +476,8 @@ local function destroyScriptCompletely()
 		if entry.Billboard then entry.Billboard:Destroy() end
 		trackedModels[model] = nil
 	end
+
+	table.clear(movementMemory)
 
 	if espFolder and espFolder.Parent then
 		espFolder:Destroy()
@@ -577,6 +580,34 @@ local function hasCombatIndicators(model)
 	return false
 end
 
+local function updateMovementProfile(model, rootPart)
+	local currentPos = rootPart.Position
+	local mem = movementMemory[model]
+	if not mem then
+		mem = {
+			AnchorPos = currentPos,
+			LastPos = currentPos,
+			MaxSpan = 0,
+			TotalTravel = 0,
+		}
+		movementMemory[model] = mem
+		return mem
+	end
+
+	local stepDist = (currentPos - mem.LastPos).Magnitude
+	if stepDist > 0.35 and stepDist < 250 then
+		mem.TotalTravel += stepDist
+	end
+	mem.LastPos = currentPos
+
+	local spanFromAnchor = (currentPos - mem.AnchorPos).Magnitude
+	if spanFromAnchor > mem.MaxSpan then
+		mem.MaxSpan = spanFromAnchor
+	end
+
+	return mem
+end
+
 local function classifyNPC(model)
 	if State.Encerrado or not model:IsA("Model") or isPlayerModel(model) or model:IsDescendantOf(espFolder) then
 		return nil
@@ -595,31 +626,24 @@ local function classifyNPC(model)
 	local displayName = humanoid and humanoid.DisplayName or model.Name
 	local combinedNames = (model.Name .. " " .. displayName):lower()
 
-	local extents = model:GetExtentsSize()
-	local maxDimension = math.max(extents.X, extents.Y, extents.Z)
-
-	local isBossByKeyword = combinedNames:find("boss")
-		or combinedNames:find("king")
-		or combinedNames:find("lord")
-		or combinedNames:find("raid")
-		or combinedNames:find("chief")
-		or combinedNames:find("awakened")
-		or model:GetAttribute("IsBoss") == true
-
-	local isBossByStats = (maxHealth >= 15000) or (maxDimension >= 12 and maxHealth > 500)
-
-	if isBossByKeyword or isBossByStats then
-		return "Bosses", nil
-	end
+	local mem = updateMovementProfile(model, rootPart)
+	local roamingFreely = (mem.MaxSpan >= 42) or (mem.TotalTravel >= 85)
 
 	local promptFound = hasInteractionPrompt(model)
 	local combatFound = hasCombatIndicators(model)
 
-	if promptFound and not combatFound and maxHealth <= 200 then
+	-- NPC Passivo / Diálogo (inofensivo, sem sinal de combate)
+	if promptFound and not combatFound and maxHealth <= 200 and not roamingFreely then
 		local hpVal = (humanoid and humanoid.MaxHealth and humanoid.MaxHealth > 0) and math.floor(humanoid.MaxHealth) or 100
 		return "Passivos", hpVal
 	end
 
+	-- NPC Chefe / Monstro: anda livremente pelo mapa sem limitação de área/turno local
+	if roamingFreely and (combatFound or walkSpeed > 0 or maxHealth > 100) then
+		return "Bosses", nil
+	end
+
+	-- NPC Hostil: fica parado ou restrito a área/ciclo de turno local e pode ficar hostil ao se aproximar
 	if combatFound or maxHealth > 100 or walkSpeed > 0 then
 		return "Hostis", nil
 	end
@@ -715,6 +739,7 @@ refreshAllVisuals = function()
 			if entry.Highlight then entry.Highlight:Destroy() end
 			if entry.Billboard then entry.Billboard:Destroy() end
 			trackedModels[model] = nil
+			movementMemory[model] = nil
 		else
 			local cat = entry.Category
 			local shouldShow = State.Todos
