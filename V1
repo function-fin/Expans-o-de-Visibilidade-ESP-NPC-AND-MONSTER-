@@ -16,7 +16,7 @@ local EXTERNAL_BTN_ID = "rbxassetid://102171223014145"
 local CLICK_SOUND_ID = "rbxassetid://118415301510285"
 local PIXEL_FONT = Enum.Font.Arcade
 
--- Limite de distância (em studs) para o Monstro virar pilar de luz até os céus
+-- Limite de distância (em studs) para o Monstro exibir também o pilar de luz até os céus
 local MONSTER_BEAM_DISTANCE = 140
 local MONSTER_BEAM_HEIGHT = 950
 
@@ -551,7 +551,6 @@ local function isValidHumanoidNPC(model)
 		return nil, nil
 	end
 
-	-- Exclui ferramentas, acessórios, portas, veículos ou estruturas estáticas soltas
 	if model:FindFirstAncestorOfClass("Tool") or model:FindFirstAncestorOfClass("Accessory") then
 		return nil, nil
 	end
@@ -561,7 +560,6 @@ local function isValidHumanoidNPC(model)
 		return nil, nil
 	end
 
-	-- Exige estrutura corporal de criatura/NPC humanoide (Head + RootPart ou Torso)
 	local head = model:FindFirstChild("Head")
 	local rootPart = model:FindFirstChild("HumanoidRootPart")
 		or model:FindFirstChild("UpperTorso")
@@ -572,7 +570,6 @@ local function isValidHumanoidNPC(model)
 		return nil, nil
 	end
 
-	-- Garante que não é um simples objeto decorativo com Humanoid fantasma sem partes de corpo
 	local bodyParts = 0
 	for _, child in ipairs(model:GetChildren()) do
 		if child:IsA("BasePart") then
@@ -674,18 +671,15 @@ local function classifyNPC(model)
 	local promptFound = hasInteractionPrompt(model)
 	local combatFound = hasCombatIndicators(model)
 
-	-- Criatura / NPC Passivo (inofensivo, sem sinal de combate e sem perambulação livre de monstro)
 	if promptFound and not combatFound and maxHealth <= 200 and not roamingFreely then
 		local hpVal = (maxHealth > 0) and math.floor(maxHealth) or 100
 		return "Passivos", hpVal
 	end
 
-	-- Monstro / Chefe: anda livremente pelo mapa sem limitação de área/turno local
 	if roamingFreely and (combatFound or walkSpeed > 0 or maxHealth > 100) then
 		return "Bosses", nil
 	end
 
-	-- Criatura / NPC Hostil: fica parado ou restrito a área/ciclo de turno local e pode ficar hostil ao se aproximar
 	if combatFound or maxHealth > 100 or walkSpeed > 0 then
 		local hpVal = (maxHealth > 0) and math.floor(maxHealth) or nil
 		return "Hostis", hpVal
@@ -864,18 +858,24 @@ local function updateEntryProximity(model, entry, shouldShow)
 		return
 	end
 
+	-- O ESP (contorno branco e tag) permanece ativo para todas as entidades visíveis
+	entry.Highlight.Enabled = true
+	entry.Billboard.Enabled = true
+	entry.Highlight.FillTransparency = 1
+	entry.Highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+	entry.Highlight.OutlineTransparency = 0.08
+	entry.PillLabel.Text = formatCategoryBadge(entry.Category, entry.HpValue)
+	entry.IconBox.Text = getCategoryGlyph(entry.Category)
+
 	local rootPart = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
-	local isFarMonster = false
+	local showSkyBeam = false
 
 	if entry.Category == "Bosses" and rootPart then
 		local dist = (rootPart.Position - getReferencePosition()).Magnitude
-		isFarMonster = (dist >= MONSTER_BEAM_DISTANCE)
+		showSkyBeam = (dist >= MONSTER_BEAM_DISTANCE)
 	end
 
-	if isFarMonster and rootPart then
-		entry.Highlight.Enabled = false
-		entry.Billboard.Enabled = false
-
+	if showSkyBeam and rootPart then
 		local centerY = rootPart.Position.Y + (MONSTER_BEAM_HEIGHT * 0.5) - 2
 		local beamPos = Vector3.new(rootPart.Position.X, centerY, rootPart.Position.Z)
 
@@ -888,14 +888,6 @@ local function updateEntryProximity(model, entry, shouldShow)
 			entry.BeamPart.Transparency = 0
 		end
 	else
-		entry.Highlight.Enabled = true
-		entry.Billboard.Enabled = true
-		entry.Highlight.FillTransparency = 1
-		entry.Highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-		entry.Highlight.OutlineTransparency = 0.08
-		entry.PillLabel.Text = formatCategoryBadge(entry.Category, entry.HpValue)
-		entry.IconBox.Text = getCategoryGlyph(entry.Category)
-
 		if entry.BeamPart then entry.BeamPart.Transparency = 1 end
 		if entry.BeamOutline then entry.BeamOutline.Transparency = 1 end
 	end
