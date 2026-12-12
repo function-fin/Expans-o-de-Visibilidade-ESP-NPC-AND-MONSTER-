@@ -67,7 +67,7 @@ local State = {
 }
 
 local toggleVisualUpdaters = {}
-local trackedModels = {} -- [Model] = { Highlight, Billboard, PillLabel, IconBox, ArrowLabel, BeamPart, BeamOutline, Category, HpValue }
+local trackedModels = {} -- [Model] = { Highlight, Billboard, PillLabel, ArrowLabel, BeamPart, BeamOutline, Category, HpValue }
 local movementMemory = {} -- [Model] = { AnchorPos, LastPos, MaxSpan, TotalTravel }
 local connections = {}
 
@@ -703,17 +703,6 @@ local function formatCategoryBadge(category, hpValue)
 	return "( INOFENSIVO )"
 end
 
-local function getCategoryGlyph(category)
-	if category == "Passivos" then
-		return "🛡"
-	elseif category == "Hostis" then
-		return "⚔"
-	elseif category == "Bosses" then
-		return "☠"
-	end
-	return "🛡"
-end
-
 local function createSkyBeam()
 	local outlinePart = Instance.new("Part")
 	outlinePart.Name = "MonsterSkyBeam_Border"
@@ -766,8 +755,8 @@ local function attachESP(model, category, hpValue)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "ParanormalTag"
 	billboard.Adornee = adorneePart
-	billboard.Size = UDim2.new(0, 190, 0, 56)
-	billboard.StudsOffset = Vector3.new(0, 3.2, 0)
+	billboard.Size = UDim2.new(0, 190, 0, 42)
+	billboard.StudsOffset = Vector3.new(0, 3.0, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 450
 	billboard.Parent = espFolder
@@ -797,22 +786,10 @@ local function attachESP(model, category, hpValue)
 		ZIndex = 11
 	})
 
-	local iconBox = Create("TextLabel", billboard, {
-		Name = "GlyphIcon",
-		Size = UDim2.new(0, 20, 0, 16),
-		Position = UDim2.new(0.5, -10, 0, 24),
-		BackgroundTransparency = 1,
-		Font = PIXEL_FONT,
-		TextSize = 13,
-		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextScaled = false,
-		ZIndex = 11
-	})
-
 	local arrowLabel = Create("TextLabel", billboard, {
 		Name = "PointerArrow",
-		Size = UDim2.new(0, 16, 0, 12),
-		Position = UDim2.new(0.5, -8, 0, 40),
+		Size = UDim2.new(0, 16, 0, 14),
+		Position = UDim2.new(0.5, -8, 0, 25),
 		BackgroundTransparency = 1,
 		Font = PIXEL_FONT,
 		TextSize = 10,
@@ -830,7 +807,6 @@ local function attachESP(model, category, hpValue)
 		Highlight = highlight,
 		Billboard = billboard,
 		PillLabel = pillLabel,
-		IconBox = iconBox,
 		ArrowLabel = arrowLabel,
 		BeamPart = beamCore,
 		BeamOutline = beamBorder,
@@ -858,14 +834,12 @@ local function updateEntryProximity(model, entry, shouldShow)
 		return
 	end
 
-	-- O ESP (contorno branco e tag) permanece ativo para todas as entidades visíveis
 	entry.Highlight.Enabled = true
 	entry.Billboard.Enabled = true
 	entry.Highlight.FillTransparency = 1
 	entry.Highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
 	entry.Highlight.OutlineTransparency = 0.08
 	entry.PillLabel.Text = formatCategoryBadge(entry.Category, entry.HpValue)
-	entry.IconBox.Text = getCategoryGlyph(entry.Category)
 
 	local rootPart = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
 	local showSkyBeam = false
