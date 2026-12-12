@@ -1,6 +1,3 @@
--- Expansão de Visibilidade Paranormal (Universal NPC & Creature ESP)
--- Interface autocontida em Luau puro (sem bibliotecas externas)
-
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
