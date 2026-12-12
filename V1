@@ -182,7 +182,7 @@ local ExternalBtn = Create("ImageButton", ScreenGui, {
 })
 
 ----------------------------------------------------------------------
--- JANELA PRINCIPAL (PROPORÇÕES 420x310 - LAYOUT ATUALIZADO)
+-- JANELA PRINCIPAL (PROPORÇÕES 420x310 - ORGANIZAÇÃO LIMPA)
 ----------------------------------------------------------------------
 local MainFrame = Create("Frame", ScreenGui, {
 	Name = "MainFrame",
@@ -201,8 +201,8 @@ local MainFrame = Create("Frame", ScreenGui, {
 
 local TopHeader = Create("Frame", MainFrame, {
 	Name = "TopHeader",
-	Size = UDim2.new(1, -20, 0, 34),
-	Position = UDim2.new(0, 10, 0, 6),
+	Size = UDim2.new(1, -20, 0, 36),
+	Position = UDim2.new(0, 10, 0, 5),
 	BackgroundTransparency = 1,
 	Active = true,
 	ZIndex = 12
@@ -215,7 +215,7 @@ local HeaderTitle = Create("TextLabel", TopHeader, {
 	BackgroundTransparency = 1,
 	Text = "INSPECIONAR Entities",
 	TextColor3 = Color3.fromRGB(255, 255, 255),
-	TextSize = 20,
+	TextSize = 24,
 	Font = PIXEL_FONT,
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextYAlignment = Enum.TextYAlignment.Center,
@@ -225,7 +225,7 @@ local HeaderTitle = Create("TextLabel", TopHeader, {
 Create("Frame", MainFrame, {
 	Name = "HeaderLine",
 	Size = UDim2.new(1, -20, 0, 2),
-	Position = UDim2.new(0, 10, 0, 42),
+	Position = UDim2.new(0, 10, 0, 43),
 	BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 	BorderSizePixel = 0,
 	ZIndex = 12
@@ -234,11 +234,11 @@ Create("Frame", MainFrame, {
 Create("TextLabel", MainFrame, {
 	Name = "DescLabel",
 	Size = UDim2.new(1, -24, 0, 34),
-	Position = UDim2.new(0, 12, 0, 47),
+	Position = UDim2.new(0, 12, 0, 48),
 	BackgroundTransparency = 1,
 	Text = "Use o INSPECIONAR para visualizar os NPCs do jogo ao ativar as funções. Torna possível a visualização das Creatures como NPCs inofensivos, passivos e Monstros.",
 	TextColor3 = Color3.fromRGB(235, 235, 235),
-	TextSize = 8.2,
+	TextSize = 8.4,
 	Font = PIXEL_FONT,
 	TextWrapped = true,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -256,7 +256,7 @@ local ContentArea = Create("Frame", MainFrame, {
 
 local LeftToggles = Create("Frame", ContentArea, {
 	Name = "LeftToggles",
-	Size = UDim2.new(0.57, -4, 1, 0),
+	Size = UDim2.new(0.575, -4, 1, 0),
 	Position = UDim2.new(0, 0, 0, 0),
 	BackgroundTransparency = 1,
 	ZIndex = 12
@@ -268,7 +268,7 @@ TogglesLayout.Padding = UDim.new(0, 4)
 
 local function refreshAllVisuals() end
 
-local function AddToggleRow(order, titleText, descText, stateKey, onToggleChange)
+local function AddToggleRow(order, titleText, descText, stateKey, titleSize, onToggleChange)
 	local row = Create("Frame", LeftToggles, {
 		Name = "Row_" .. stateKey,
 		LayoutOrder = order,
@@ -283,13 +283,14 @@ local function AddToggleRow(order, titleText, descText, stateKey, onToggleChange
 
 	Create("TextLabel", row, {
 		Name = "RowTitle",
-		Size = UDim2.new(1, -56, 0, 15),
+		Size = UDim2.new(1, -66, 0, 15),
 		Position = UDim2.new(0, 8, 0, 4),
 		BackgroundTransparency = 1,
 		Text = titleText,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = 8.4,
+		TextSize = titleSize or 8.8,
 		Font = PIXEL_FONT,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		ZIndex = 14
@@ -297,13 +298,14 @@ local function AddToggleRow(order, titleText, descText, stateKey, onToggleChange
 
 	Create("TextLabel", row, {
 		Name = "RowDesc",
-		Size = UDim2.new(1, -56, 0, 15),
+		Size = UDim2.new(1, -64, 0, 15),
 		Position = UDim2.new(0, 8, 0, 21),
 		BackgroundTransparency = 1,
 		Text = descText,
 		TextColor3 = Color3.fromRGB(210, 210, 210),
-		TextSize = 7.4,
+		TextSize = 7.5,
 		Font = PIXEL_FONT,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		ZIndex = 14
@@ -366,19 +368,19 @@ local function AddToggleRow(order, titleText, descText, stateKey, onToggleChange
 	refreshVisual()
 end
 
-AddToggleRow(1, "Mostrar NPCs Passivos", "Revela NPCs de diálogo e interação.", "Passivos", function()
+AddToggleRow(1, "Mostrar NPCs Passivos", "Revela NPCs de diálogo e interação.", "Passivos", 8.8, function()
 	refreshAllVisuals()
 end)
 
-AddToggleRow(2, "Mostrar NPCs Hóstis", "Revela monstros e criaturas hostis.", "Hostis", function()
+AddToggleRow(2, "Mostrar NPCs Hóstis", "Revela monstros e criaturas hostis.", "Hostis", 8.8, function()
 	refreshAllVisuals()
 end)
 
-AddToggleRow(3, "Revelar Monstros Hóstis ( PERIGO ALTO )", "Revela inimigos de alto risco.", "Bosses", function()
+AddToggleRow(3, "Revelar Monstros Hóstis ( PERIGO ALTO )", "Revela inimigos de alto risco.", "Bosses", 7.6, function()
 	refreshAllVisuals()
 end)
 
-AddToggleRow(4, "Mostrar Todos os NPCs", "Ativa a visibilidade completa no mapa.", "Todos", function(enabled)
+AddToggleRow(4, "Mostrar Todos os NPCs", "Ativa a visibilidade completa no mapa.", "Todos", 8.8, function(enabled)
 	State.Passivos = enabled
 	State.Hostis = enabled
 	State.Bosses = enabled
@@ -390,8 +392,8 @@ end)
 
 local RightPreview = Create("Frame", ContentArea, {
 	Name = "RightPreview",
-	Size = UDim2.new(0.43, 0, 1, 0),
-	Position = UDim2.new(0.57, 2, 0, 0),
+	Size = UDim2.new(0.425, -2, 1, 0),
+	Position = UDim2.new(0.575, 4, 0, 0),
 	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
 	ZIndex = 12
 }, 6, {
@@ -443,7 +445,7 @@ Create("TextLabel", NoteBox, {
 	BackgroundTransparency = 1,
 	Text = "As entidades serão destacadas com contorno para facilitar a visualização.",
 	TextColor3 = Color3.fromRGB(235, 235, 235),
-	TextSize = 8,
+	TextSize = 8.2,
 	Font = PIXEL_FONT,
 	TextWrapped = true,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -530,7 +532,7 @@ makeDraggable(ExternalBtn, ExternalBtn, function()
 end)
 
 ----------------------------------------------------------------------
--- DETECÇÃO UNIVERSAL DE NPCS E ESP (SEGUNDA E TERCEIRA IMAGENS)
+-- DETECÇÃO ESTRITA DE CRIATURAS HUMANOIDES / NPCS (SEM OBJETOS DO MAPA)
 ----------------------------------------------------------------------
 local function isPlayerModel(model)
 	if Players:GetPlayerFromCharacter(model) ~= nil then
@@ -542,6 +544,46 @@ local function isPlayerModel(model)
 		end
 	end
 	return false
+end
+
+local function isValidHumanoidNPC(model)
+	if not model:IsA("Model") or isPlayerModel(model) or model:IsDescendantOf(espFolder) then
+		return nil, nil
+	end
+
+	-- Exclui ferramentas, acessórios, portas, veículos ou estruturas estáticas soltas
+	if model:FindFirstAncestorOfClass("Tool") or model:FindFirstAncestorOfClass("Accessory") then
+		return nil, nil
+	end
+
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return nil, nil
+	end
+
+	-- Exige estrutura corporal de criatura/NPC humanoide (Head + RootPart ou Torso)
+	local head = model:FindFirstChild("Head")
+	local rootPart = model:FindFirstChild("HumanoidRootPart")
+		or model:FindFirstChild("UpperTorso")
+		or model:FindFirstChild("Torso")
+		or model.PrimaryPart
+
+	if not head or not rootPart or not rootPart:IsA("BasePart") then
+		return nil, nil
+	end
+
+	-- Garante que não é um simples objeto decorativo com Humanoid fantasma sem partes de corpo
+	local bodyParts = 0
+	for _, child in ipairs(model:GetChildren()) do
+		if child:IsA("BasePart") then
+			bodyParts += 1
+		end
+	end
+	if bodyParts < 2 then
+		return nil, nil
+	end
+
+	return humanoid, rootPart
 end
 
 local function hasInteractionPrompt(model)
@@ -617,41 +659,39 @@ local function updateMovementProfile(model, rootPart)
 end
 
 local function classifyNPC(model)
-	if State.Encerrado or not model:IsA("Model") or isPlayerModel(model) or model:IsDescendantOf(espFolder) then
+	if State.Encerrado then return nil end
+
+	local humanoid, rootPart = isValidHumanoidNPC(model)
+	if not humanoid or not rootPart then
 		return nil
 	end
 
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	local animController = model:FindFirstChildOfClass("AnimationController")
-	local rootPart = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
-
-	if not (humanoid or animController) or not rootPart then
-		return nil
-	end
-
-	local maxHealth = humanoid and humanoid.MaxHealth or 100
-	local walkSpeed = humanoid and humanoid.WalkSpeed or 0
+	local maxHealth = humanoid.MaxHealth or 100
+	local walkSpeed = humanoid.WalkSpeed or 0
 	local mem = updateMovementProfile(model, rootPart)
 	local roamingFreely = (mem.MaxSpan >= 42) or (mem.TotalTravel >= 85)
 
 	local promptFound = hasInteractionPrompt(model)
 	local combatFound = hasCombatIndicators(model)
 
+	-- Criatura / NPC Passivo (inofensivo, sem sinal de combate e sem perambulação livre de monstro)
 	if promptFound and not combatFound and maxHealth <= 200 and not roamingFreely then
-		local hpVal = (humanoid and humanoid.MaxHealth and humanoid.MaxHealth > 0) and math.floor(humanoid.MaxHealth) or 100
+		local hpVal = (maxHealth > 0) and math.floor(maxHealth) or 100
 		return "Passivos", hpVal
 	end
 
+	-- Monstro / Chefe: anda livremente pelo mapa sem limitação de área/turno local
 	if roamingFreely and (combatFound or walkSpeed > 0 or maxHealth > 100) then
 		return "Bosses", nil
 	end
 
+	-- Criatura / NPC Hostil: fica parado ou restrito a área/ciclo de turno local e pode ficar hostil ao se aproximar
 	if combatFound or maxHealth > 100 or walkSpeed > 0 then
-		local hpVal = (humanoid and humanoid.MaxHealth and humanoid.MaxHealth > 0) and math.floor(humanoid.MaxHealth) or nil
+		local hpVal = (maxHealth > 0) and math.floor(maxHealth) or nil
 		return "Hostis", hpVal
 	end
 
-	local hpVal = (humanoid and humanoid.MaxHealth and humanoid.MaxHealth > 0) and math.floor(humanoid.MaxHealth) or 100
+	local hpVal = (maxHealth > 0) and math.floor(maxHealth) or 100
 	return "Passivos", hpVal
 end
 
@@ -680,7 +720,7 @@ local function getCategoryGlyph(category)
 	return "🛡"
 end
 
-local function createSkyBeam(model)
+local function createSkyBeam()
 	local outlinePart = Instance.new("Part")
 	outlinePart.Name = "MonsterSkyBeam_Border"
 	outlinePart.Anchored = true
@@ -720,7 +760,6 @@ local function attachESP(model, category, hpValue)
 	local adorneePart = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
 	if not adorneePart then return end
 
-	-- Borda branca fina ao redor da figura
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ParanormalWhiteBorder"
 	highlight.Adornee = model
@@ -730,7 +769,6 @@ local function attachESP(model, category, hpValue)
 	highlight.OutlineTransparency = 0.08
 	highlight.Parent = espFolder
 
-	-- Tag no estilo da segunda imagem: cápsula preta com borda branca + ícone + seta para baixo
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "ParanormalTag"
 	billboard.Adornee = adorneePart
@@ -790,7 +828,7 @@ local function attachESP(model, category, hpValue)
 		ZIndex = 11
 	})
 
-	local beamCore, beamBorder = createSkyBeam(model)
+	local beamCore, beamBorder = createSkyBeam()
 	beamCore.Transparency = 1
 	beamBorder.Transparency = 1
 
@@ -835,7 +873,6 @@ local function updateEntryProximity(model, entry, shouldShow)
 	end
 
 	if isFarMonster and rootPart then
-		-- Distância longa em Monstro: vira pilar de luz preto com borda branca até os céus
 		entry.Highlight.Enabled = false
 		entry.Billboard.Enabled = false
 
@@ -851,7 +888,6 @@ local function updateEntryProximity(model, entry, shouldShow)
 			entry.BeamPart.Transparency = 0
 		end
 	else
-		-- Próximo ou categoria normal: restaura o ESP padrão
 		entry.Highlight.Enabled = true
 		entry.Billboard.Enabled = true
 		entry.Highlight.FillTransparency = 1
@@ -881,7 +917,7 @@ end
 refreshAllVisuals = function()
 	if State.Encerrado then return end
 	for model, entry in pairs(trackedModels) do
-		if not model or not model.Parent then
+		if not model or not model.Parent or not isValidHumanoidNPC(model) then
 			cleanupEntryVisuals(entry)
 			trackedModels[model] = nil
 			movementMemory[model] = nil
@@ -911,7 +947,6 @@ trackConnection(Workspace.DescendantAdded:Connect(function(descendant)
 	end
 end))
 
--- Atualiza distância da luz do Monstro em tempo real sem pesar o loop de varredura
 trackConnection(RunService.RenderStepped:Connect(function()
 	if State.Encerrado or not ScreenGui.Parent then return end
 	for model, entry in pairs(trackedModels) do
