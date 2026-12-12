@@ -1,21 +1,46 @@
 -- Expansão de Visibilidade Paranormal (Universal NPC & Creature ESP)
--- Interface autocontida em Luau puro (sem bibliotecas externas)
+-- Base de proporções 420x310, preto/branco, fonte Arcade Pixel e ESP de borda branca fina
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
 local CollectionService = game:GetService("CollectionService")
 
 local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local PREVIEW_IMAGE_ID = "rbxassetid://73392452778730"
-local TOGGLE_BUTTON_IMAGE_ID = "rbxassetid://102171223014145"
+local PREVIEW_ASSET_ID = "rbxassetid://73392452778730"
+local EXTERNAL_BTN_ID = "rbxassetid://102171223014145"
+local CLICK_SOUND_ID = "rbxassetid://118415301510285"
 local PIXEL_FONT = Enum.Font.Arcade
 
--- Limpa instância anterior se o script for reexecutado
-local existingGui = LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("ParanormalVisibilityUI")
-if existingGui then
-	existingGui:Destroy()
+local function Create(className, parent, props, corner, stroke)
+	local obj = Instance.new(className)
+	for k, v in pairs(props or {}) do
+		obj[k] = v
+	end
+	if corner then
+		Instance.new("UICorner", obj).CornerRadius = UDim.new(0, corner)
+	end
+	if stroke then
+		local str = Instance.new("UIStroke", obj)
+		for k, v in pairs(stroke) do
+			str[k] = v
+		end
+	end
+	if parent then
+		obj.Parent = parent
+	end
+	return obj
+end
+
+local targetParent = (pcall(function() return CoreGui end) and CoreGui) or PlayerGui
+if targetParent:FindFirstChild("ParanormalVisibility_UI") then
+	targetParent.ParanormalVisibility_UI:Destroy()
+end
+if PlayerGui:FindFirstChild("ParanormalVisibility_UI") then
+	PlayerGui.ParanormalVisibility_UI:Destroy()
 end
 
 local existingEspFolder = Workspace:FindFirstChild("ParanormalVisibilityESP_Folder")
@@ -27,7 +52,6 @@ local espFolder = Instance.new("Folder")
 espFolder.Name = "ParanormalVisibilityESP_Folder"
 espFolder.Parent = Workspace
 
--- Estado das funções e controle de encerramento total
 local State = {
 	Passivos = false,
 	Hostis = false,
@@ -46,8 +70,40 @@ local function trackConnection(conn)
 	return conn
 end
 
+local ScreenGui = Create("ScreenGui", targetParent, {
+	Name = "ParanormalVisibility_UI",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 9999,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+})
+
+local UiScale = Instance.new("UIScale", ScreenGui)
+local function UpdateUIScale()
+	if not UserInputService.TouchEnabled then
+		UiScale.Scale = 1.9
+	else
+		UiScale.Scale = 1.0
+	end
+end
+trackConnection(UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(UpdateUIScale))
+UpdateUIScale()
+
+local ClickSound = Create("Sound", ScreenGui, {
+	Name = "ClickSound",
+	SoundId = CLICK_SOUND_ID,
+	Volume = 1
+})
+
+local function PlayClickSound()
+	if ClickSound.IsPlaying then
+		ClickSound:Stop()
+	end
+	ClickSound:Play()
+end
+
 ----------------------------------------------------------------------
--- UTILITÁRIO DE ARRASTAR (ISOLADO DA CÂMERA NO MOBILE E PC)
+-- ARRASTE ISOLADO DA CÂMERA (MOBILE E PC) + TOQUE / DUPLO TOQUE
 ----------------------------------------------------------------------
 local function makeDraggable(dragHandle, targetFrame, onTapCallback)
 	local dragging = false
@@ -93,11 +149,7 @@ local function makeDraggable(dragHandle, targetFrame, onTapCallback)
 				moved = true
 			end
 			if moved then
-				local scaleFactor = 1
-				local uiScale = targetFrame:FindFirstChildOfClass("UIScale")
-				if uiScale then
-					scaleFactor = uiScale.Scale
-				end
+				local scaleFactor = UiScale and UiScale.Scale or 1
 				targetFrame.Position = UDim2.new(
 					startPos.X.Scale,
 					startPos.X.Offset + (delta.X / scaleFactor),
@@ -110,241 +162,196 @@ local function makeDraggable(dragHandle, targetFrame, onTapCallback)
 end
 
 ----------------------------------------------------------------------
--- CONSTRUÇÃO DA INTERFACE (NOVO LAYOUT DA PRIMEIRA IMAGEM)
+-- BOTÃO EXTERNO FLUTUANTE (MAIOR, SEM FUNDO DE CAIXA)
 ----------------------------------------------------------------------
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "ParanormalVisibilityUI"
-screenGui.ResetOnSpawn = false
-screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screenGui.DisplayOrder = 9999
-screenGui.IgnoreGuiInset = true
-screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+local ExternalBtn = Create("ImageButton", ScreenGui, {
+	Name = "ExternalToggleBtn",
+	Size = UDim2.new(0, 74, 0, 74),
+	Position = UDim2.new(0.03, 0, 0.35, 0),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Image = EXTERNAL_BTN_ID,
+	ScaleType = Enum.ScaleType.Fit,
+	ZIndex = 25
+})
 
-local rootScale = Instance.new("UIScale")
-rootScale.Name = "PlatformScale"
-rootScale.Scale = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and 0.96 or 1.28
-rootScale.Parent = screenGui
+----------------------------------------------------------------------
+-- JANELA PRINCIPAL (PROPORÇÕES 420x310)
+----------------------------------------------------------------------
+local MainFrame = Create("Frame", ScreenGui, {
+	Name = "MainFrame",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	Size = UDim2.new(0, 420, 0, 310),
+	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+	BorderSizePixel = 0,
+	Active = true,
+	ZIndex = 10
+}, 8, {
+	Color = Color3.fromRGB(255, 255, 255),
+	Thickness = 1.5,
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+})
 
--- Botão externo de abrir/fechar (aumentado, sem fundo/caixa, apenas imagem limpa)
-local externalButton = Instance.new("ImageButton")
-externalButton.Name = "ExternalToggleButton"
-externalButton.BackgroundTransparency = 1
-externalButton.BorderSizePixel = 0
-externalButton.Size = UDim2.new(0, 76, 0, 76)
-externalButton.Position = UDim2.new(0, 14, 0.34, 0)
-externalButton.Image = TOGGLE_BUTTON_IMAGE_ID
-externalButton.ScaleType = Enum.ScaleType.Fit
-externalButton.ZIndex = 20
-externalButton.Parent = screenGui
+-- Cabeçalho
+local TopHeader = Create("Frame", MainFrame, {
+	Name = "TopHeader",
+	Size = UDim2.new(1, -20, 0, 34),
+	Position = UDim2.new(0, 10, 0, 6),
+	BackgroundTransparency = 1,
+	Active = true,
+	ZIndex = 12
+})
 
--- Janela Principal (tamanho e proporção da primeira imagem)
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainPanel"
-mainFrame.Size = UDim2.new(0, 548, 0, 316)
-mainFrame.Position = UDim2.new(0.5, -274, 0.5, -158)
-mainFrame.BackgroundColor3 = Color3.fromRGB(6, 6, 8)
-mainFrame.BackgroundTransparency = 0.02
-mainFrame.BorderSizePixel = 0
-mainFrame.Active = true
-mainFrame.ZIndex = 5
-mainFrame.Parent = screenGui
+local HeaderTitle = Create("TextLabel", TopHeader, {
+	Name = "HeaderTitle",
+	Size = UDim2.new(1, 0, 1, 0),
+	Position = UDim2.new(0, 0, 0, 0),
+	BackgroundTransparency = 1,
+	Text = "Expansão de Visibilidade Paranormal",
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	TextSize = 15,
+	Font = PIXEL_FONT,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	TextYAlignment = Enum.TextYAlignment.Center,
+	ZIndex = 12
+})
 
-local mainCorner = Instance.new("UICorner")
-mainCorner.CornerRadius = UDim.new(0, 12)
-mainCorner.Parent = mainFrame
+Create("Frame", MainFrame, {
+	Name = "HeaderLine",
+	Size = UDim2.new(1, -20, 0, 2),
+	Position = UDim2.new(0, 10, 0, 42),
+	BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+	BorderSizePixel = 0,
+	ZIndex = 12
+})
 
-local mainStroke = Instance.new("UIStroke")
-mainStroke.Color = Color3.fromRGB(245, 245, 250)
-mainStroke.Thickness = 1.6
-mainStroke.Transparency = 0.05
-mainStroke.Parent = mainFrame
+Create("TextLabel", MainFrame, {
+	Name = "DescLabel",
+	Size = UDim2.new(1, -24, 0, 34),
+	Position = UDim2.new(0, 12, 0, 47),
+	BackgroundTransparency = 1,
+	Text = "Revele todas as criaturas e NPCs do jogo ao ativar as funções. Identifique e visualize NPCs inofensivos, passivos e hostis de farm.",
+	TextColor3 = Color3.fromRGB(235, 235, 235),
+	TextSize = 8.5,
+	Font = PIXEL_FONT,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	ZIndex = 12
+})
 
-local innerFrameBorder = Instance.new("Frame")
-innerFrameBorder.Name = "InnerFrameBorder"
-innerFrameBorder.Size = UDim2.new(1, -10, 1, -10)
-innerFrameBorder.Position = UDim2.new(0, 5, 0, 5)
-innerFrameBorder.BackgroundTransparency = 1
-innerFrameBorder.ZIndex = 6
-innerFrameBorder.Parent = mainFrame
+-- Área de Conteúdo (Esquerda: 4 Toggles | Direita: Pré-Visualização Limpa)
+local ContentArea = Create("Frame", MainFrame, {
+	Name = "ContentArea",
+	Size = UDim2.new(1, -24, 0, 178),
+	Position = UDim2.new(0, 12, 0, 84),
+	BackgroundTransparency = 1,
+	ZIndex = 12
+})
 
-local innerCorner = Instance.new("UICorner")
-innerCorner.CornerRadius = UDim.new(0, 9)
-innerCorner.Parent = innerFrameBorder
+local LeftToggles = Create("Frame", ContentArea, {
+	Name = "LeftToggles",
+	Size = UDim2.new(0.57, -4, 1, 0),
+	Position = UDim2.new(0, 0, 0, 0),
+	BackgroundTransparency = 1,
+	ZIndex = 12
+})
 
-local innerStroke = Instance.new("UIStroke")
-innerStroke.Color = Color3.fromRGB(215, 215, 222)
-innerStroke.Thickness = 1
-innerStroke.Transparency = 0.25
-innerStroke.Parent = innerFrameBorder
+local TogglesLayout = Instance.new("UIListLayout", LeftToggles)
+TogglesLayout.SortOrder = Enum.SortOrder.LayoutOrder
+TogglesLayout.Padding = UDim.new(0, 4)
 
--- Cabeçalho centralizado com linha horizontal abaixo
-local headerSection = Instance.new("Frame")
-headerSection.Name = "HeaderSection"
-headerSection.Size = UDim2.new(1, -12, 0, 74)
-headerSection.Position = UDim2.new(0, 6, 0, 4)
-headerSection.BackgroundTransparency = 1
-headerSection.Active = true
-headerSection.ZIndex = 8
-headerSection.Parent = innerFrameBorder
+local function refreshAllVisuals() end -- declarada adiante
 
-local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(1, 0, 0, 22)
-titleLabel.Position = UDim2.new(0, 0, 0, 2)
-titleLabel.BackgroundTransparency = 1
-titleLabel.Font = PIXEL_FONT
-titleLabel.Text = "Expansão de Visibilidade Paranormal"
-titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-titleLabel.TextSize = 13.5
-titleLabel.TextXAlignment = Enum.TextXAlignment.Center
-titleLabel.ZIndex = 9
-titleLabel.Parent = headerSection
+local function AddToggleRow(order, titleText, descText, stateKey, onToggleChange)
+	local row = Create("Frame", LeftToggles, {
+		Name = "Row_" .. stateKey,
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, 41.5),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		ZIndex = 13
+	}, 5, {
+		Color = Color3.fromRGB(255, 255, 255),
+		Thickness = 1.2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	})
 
-local headerDivider = Instance.new("Frame")
-headerDivider.Size = UDim2.new(1, -4, 0, 1.5)
-headerDivider.Position = UDim2.new(0, 2, 0, 27)
-headerDivider.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
-headerDivider.BorderSizePixel = 0
-headerDivider.ZIndex = 9
-headerDivider.Parent = headerSection
+	Create("TextLabel", row, {
+		Name = "RowTitle",
+		Size = UDim2.new(1, -56, 0, 15),
+		Position = UDim2.new(0, 8, 0, 4),
+		BackgroundTransparency = 1,
+		Text = titleText,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextSize = 9.2,
+		Font = PIXEL_FONT,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 14
+	})
 
-local subtitleLabel = Instance.new("TextLabel")
-subtitleLabel.Size = UDim2.new(1, -8, 0, 42)
-subtitleLabel.Position = UDim2.new(0, 4, 0, 32)
-subtitleLabel.BackgroundTransparency = 1
-subtitleLabel.Font = PIXEL_FONT
-subtitleLabel.Text = "Revele todas as criaturas e NPCs do jogo ao ativar as funções. Restringe e visualiza NPCs inofensivos, passivos e hostis de farm."
-subtitleLabel.TextColor3 = Color3.fromRGB(205, 205, 212)
-subtitleLabel.TextSize = 8.5
-subtitleLabel.TextWrapped = true
-subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-subtitleLabel.TextYAlignment = Enum.TextYAlignment.Top
-subtitleLabel.ZIndex = 9
-subtitleLabel.Parent = headerSection
+	Create("TextLabel", row, {
+		Name = "RowDesc",
+		Size = UDim2.new(1, -56, 0, 15),
+		Position = UDim2.new(0, 8, 0, 21),
+		BackgroundTransparency = 1,
+		Text = descText,
+		TextColor3 = Color3.fromRGB(210, 210, 210),
+		TextSize = 7.4,
+		Font = PIXEL_FONT,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ZIndex = 14
+	})
 
--- Área central dividida em Coluna Esquerda (4 Toggles) e Coluna Direita (Pré-Visualização)
-local bodySection = Instance.new("Frame")
-bodySection.Name = "BodySection"
-bodySection.Size = UDim2.new(1, -12, 0, 184)
-bodySection.Position = UDim2.new(0, 6, 0, 80)
-bodySection.BackgroundTransparency = 1
-bodySection.ZIndex = 8
-bodySection.Parent = innerFrameBorder
+	local pill = Create("Frame", row, {
+		Name = "SwitchPill",
+		Size = UDim2.new(0, 38, 0, 18),
+		Position = UDim2.new(1, -45, 0.5, -9),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		ZIndex = 14
+	}, 9, {
+		Color = Color3.fromRGB(255, 255, 255),
+		Thickness = 1.2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	})
 
-local rowsContainer = Instance.new("Frame")
-rowsContainer.Name = "RowsContainer"
-rowsContainer.Size = UDim2.new(0.615, -4, 1, 0)
-rowsContainer.Position = UDim2.new(0, 0, 0, 0)
-rowsContainer.BackgroundTransparency = 1
-rowsContainer.ZIndex = 9
-rowsContainer.Parent = bodySection
-
-local rowsLayout = Instance.new("UIListLayout")
-rowsLayout.Padding = UDim.new(0, 4)
-rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-rowsLayout.Parent = rowsContainer
-
-local function createToggleRow(order, titleText, descText, stateKey, onToggleChange)
-	local row = Instance.new("Frame")
-	row.Name = "Row_" .. stateKey
-	row.Size = UDim2.new(1, 0, 0, 43)
-	row.BackgroundColor3 = Color3.fromRGB(10, 10, 13)
-	row.BackgroundTransparency = 0.1
-	row.BorderSizePixel = 0
-	row.LayoutOrder = order
-	row.ZIndex = 9
-	row.Parent = rowsContainer
-
-	local rowCorner = Instance.new("UICorner")
-	rowCorner.CornerRadius = UDim.new(0, 7)
-	rowCorner.Parent = row
-
-	local rowStroke = Instance.new("UIStroke")
-	rowStroke.Color = Color3.fromRGB(235, 235, 240)
-	rowStroke.Thickness = 1.1
-	rowStroke.Transparency = 0.25
-	rowStroke.Parent = row
-
-	local rTitle = Instance.new("TextLabel")
-	rTitle.Size = UDim2.new(1, -68, 0, 16)
-	rTitle.Position = UDim2.new(0, 10, 0, 5)
-	rTitle.BackgroundTransparency = 1
-	rTitle.Font = PIXEL_FONT
-	rTitle.Text = titleText
-	rTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-	rTitle.TextSize = 9.5
-	rTitle.TextXAlignment = Enum.TextXAlignment.Left
-	rTitle.ZIndex = 10
-	rTitle.Parent = row
-
-	local rDesc = Instance.new("TextLabel")
-	rDesc.Size = UDim2.new(1, -68, 0, 15)
-	rDesc.Position = UDim2.new(0, 10, 0, 22)
-	rDesc.BackgroundTransparency = 1
-	rDesc.Font = PIXEL_FONT
-	rDesc.Text = descText
-	rDesc.TextColor3 = Color3.fromRGB(175, 175, 184)
-	rDesc.TextSize = 7.6
-	rDesc.TextXAlignment = Enum.TextXAlignment.Left
-	rDesc.ZIndex = 10
-	rDesc.Parent = row
-
-	-- Switch visual à direita
-	local switchBg = Instance.new("Frame")
-	switchBg.Size = UDim2.new(0, 44, 0, 21)
-	switchBg.Position = UDim2.new(1, -52, 0.5, -10.5)
-	switchBg.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-	switchBg.BorderSizePixel = 0
-	switchBg.ZIndex = 10
-	switchBg.Parent = row
-
-	local switchCorner = Instance.new("UICorner")
-	switchCorner.CornerRadius = UDim.new(1, 0)
-	switchCorner.Parent = switchBg
-
-	local switchStroke = Instance.new("UIStroke")
-	switchStroke.Color = Color3.fromRGB(230, 230, 238)
-	switchStroke.Thickness = 1.1
-	switchStroke.Transparency = 0.2
-	switchStroke.Parent = switchBg
-
-	local knob = Instance.new("Frame")
-	knob.Size = UDim2.new(0, 15, 0, 15)
-	knob.Position = UDim2.new(0, 3, 0.5, -7.5)
-	knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	knob.BorderSizePixel = 0
-	knob.ZIndex = 11
-	knob.Parent = switchBg
-
-	local knobCorner = Instance.new("UICorner")
-	knobCorner.CornerRadius = UDim.new(1, 0)
-	knobCorner.Parent = knob
+	local knob = Create("Frame", pill, {
+		Name = "SwitchKnob",
+		Size = UDim2.new(0, 12, 0, 12),
+		Position = UDim2.new(0, 3, 0.5, -6),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		ZIndex = 15
+	}, 6)
 
 	local function refreshVisual()
 		local active = State[stateKey]
 		if active then
-			switchBg.BackgroundColor3 = Color3.fromRGB(240, 240, 245)
-			knob.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-			knob.Position = UDim2.new(1, -18, 0.5, -7.5)
-			rowStroke.Transparency = 0.08
+			pill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			knob.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+			knob.Position = UDim2.new(1, -15, 0.5, -6)
 		else
-			switchBg.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+			pill.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 			knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			knob.Position = UDim2.new(0, 3, 0.5, -7.5)
-			rowStroke.Transparency = 0.25
+			knob.Position = UDim2.new(0, 3, 0.5, -6)
 		end
 	end
 
 	toggleVisualUpdaters[stateKey] = refreshVisual
 
-	local clickBtn = Instance.new("TextButton")
-	clickBtn.Size = UDim2.new(1, 0, 1, 0)
-	clickBtn.BackgroundTransparency = 1
-	clickBtn.Text = ""
-	clickBtn.ZIndex = 12
-	clickBtn.Parent = row
+	local clickBtn = Create("TextButton", row, {
+		Name = "Hitbox",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 16
+	})
 
 	trackConnection(clickBtn.MouseButton1Click:Connect(function()
 		if State.Encerrado then return end
+		PlayClickSound()
 		State[stateKey] = not State[stateKey]
 		refreshVisual()
 		if onToggleChange then
@@ -355,21 +362,19 @@ local function createToggleRow(order, titleText, descText, stateKey, onToggleCha
 	refreshVisual()
 end
 
-local function refreshAllVisuals() end -- declarada adiante
-
-createToggleRow(1, "Mostrar NPCs Passivos", "Revela NPCs de diálogo e interação.", "Passivos", function()
+AddToggleRow(1, "Mostrar NPCs Passivos", "Revela NPCs de diálogo e interação.", "Passivos", function()
 	refreshAllVisuals()
 end)
 
-createToggleRow(2, "Mostrar NPCs Hostis", "Revela monstros e criaturas hostis.", "Hostis", function()
+AddToggleRow(2, "Mostrar NPCs Hostis", "Revela monstros e criaturas hostis.", "Hostis", function()
 	refreshAllVisuals()
 end)
 
-createToggleRow(3, "Mostrar Chefes (Bosses)", "Revela chefes e inimigos de elite.", "Bosses", function()
+AddToggleRow(3, "Mostrar Chefes (Bosses)", "Revela chefes e inimigos de elite.", "Bosses", function()
 	refreshAllVisuals()
 end)
 
-createToggleRow(4, "Mostrar Todos os NPCs", "Ativa a visibilidade completa no mapa.", "Todos", function(enabled)
+AddToggleRow(4, "Mostrar Todos os NPCs", "Ativa a visibilidade completa no mapa.", "Todos", function(enabled)
 	State.Passivos = enabled
 	State.Hostis = enabled
 	State.Bosses = enabled
@@ -379,92 +384,73 @@ createToggleRow(4, "Mostrar Todos os NPCs", "Ativa a visibilidade completa no ma
 	refreshAllVisuals()
 end)
 
--- Quadro Direito (Pré-Visualização limpa pelo ID 73392452778730)
-local rightPreviewBox = Instance.new("Frame")
-rightPreviewBox.Name = "RightPreviewBox"
-rightPreviewBox.Size = UDim2.new(0.385, -4, 1, 0)
-rightPreviewBox.Position = UDim2.new(0.615, 4, 0, 0)
-rightPreviewBox.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-rightPreviewBox.BackgroundTransparency = 0.08
-rightPreviewBox.BorderSizePixel = 0
-rightPreviewBox.ZIndex = 9
-rightPreviewBox.Parent = bodySection
+-- Coluna Direita: Imagem limpa do ID 73392452778730
+local RightPreview = Create("Frame", ContentArea, {
+	Name = "RightPreview",
+	Size = UDim2.new(0.43, 0, 1, 0),
+	Position = UDim2.new(0.57, 2, 0, 0),
+	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+	ZIndex = 12
+}, 6, {
+	Color = Color3.fromRGB(255, 255, 255),
+	Thickness = 1.2,
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+})
 
-local previewCorner = Instance.new("UICorner")
-previewCorner.CornerRadius = UDim.new(0, 8)
-previewCorner.Parent = rightPreviewBox
+Create("ImageLabel", RightPreview, {
+	Name = "PreviewImage",
+	Size = UDim2.new(1, -6, 1, -6),
+	Position = UDim2.new(0, 3, 0, 3),
+	BackgroundTransparency = 1,
+	Image = PREVIEW_ASSET_ID,
+	ScaleType = Enum.ScaleType.Stretch,
+	ZIndex = 13
+}, 4)
 
-local previewStroke = Instance.new("UIStroke")
-previewStroke.Color = Color3.fromRGB(235, 235, 240)
-previewStroke.Thickness = 1.2
-previewStroke.Transparency = 0.2
-previewStroke.Parent = rightPreviewBox
+-- Caixa informativa inferior (no padrão da NoteBox da referência)
+local NoteBox = Create("Frame", MainFrame, {
+	Name = "NoteBox",
+	Size = UDim2.new(1, -24, 0, 34),
+	Position = UDim2.new(0, 12, 1, -42),
+	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+	ZIndex = 12
+}, 5, {
+	Color = Color3.fromRGB(255, 255, 255),
+	Thickness = 1.3,
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+})
 
-local previewImage = Instance.new("ImageLabel")
-previewImage.Name = "PreviewArtwork"
-previewImage.Size = UDim2.new(1, -6, 1, -6)
-previewImage.Position = UDim2.new(0, 3, 0, 3)
-previewImage.BackgroundTransparency = 1
-previewImage.Image = PREVIEW_IMAGE_ID
-previewImage.ScaleType = Enum.ScaleType.Stretch
-previewImage.ZIndex = 10
-previewImage.Parent = rightPreviewBox
+Create("TextLabel", NoteBox, {
+	Name = "NoteIcon",
+	Size = UDim2.new(0, 22, 1, 0),
+	Position = UDim2.new(0, 4, 0, 0),
+	BackgroundTransparency = 1,
+	Text = "i",
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	TextSize = 16,
+	Font = PIXEL_FONT,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	TextYAlignment = Enum.TextYAlignment.Center,
+	ZIndex = 13
+})
 
-local previewArtCorner = Instance.new("UICorner")
-previewArtCorner.CornerRadius = UDim.new(0, 6)
-previewArtCorner.Parent = previewImage
-
--- Caixa informativa inferior
-local footerNote = Instance.new("Frame")
-footerNote.Name = "FooterNote"
-footerNote.Size = UDim2.new(1, -12, 0, 32)
-footerNote.Position = UDim2.new(0, 6, 1, -36)
-footerNote.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-footerNote.BackgroundTransparency = 0.12
-footerNote.BorderSizePixel = 0
-footerNote.ZIndex = 9
-footerNote.Parent = innerFrameBorder
-
-local footerCorner = Instance.new("UICorner")
-footerCorner.CornerRadius = UDim.new(0, 8)
-footerCorner.Parent = footerNote
-
-local footerStroke = Instance.new("UIStroke")
-footerStroke.Color = Color3.fromRGB(235, 235, 240)
-footerStroke.Thickness = 1.1
-footerStroke.Transparency = 0.25
-footerStroke.Parent = footerNote
-
-local infoBadge = Instance.new("TextLabel")
-infoBadge.Size = UDim2.new(0, 18, 0, 18)
-infoBadge.Position = UDim2.new(0, 10, 0.5, -9)
-infoBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-infoBadge.Text = "i"
-infoBadge.Font = PIXEL_FONT
-infoBadge.TextSize = 11
-infoBadge.TextColor3 = Color3.fromRGB(10, 10, 14)
-infoBadge.ZIndex = 10
-infoBadge.Parent = footerNote
-
-local badgeCorner = Instance.new("UICorner")
-badgeCorner.CornerRadius = UDim.new(1, 0)
-badgeCorner.Parent = infoBadge
-
-local footerText = Instance.new("TextLabel")
-footerText.Size = UDim2.new(1, -38, 1, -2)
-footerText.Position = UDim2.new(0, 34, 0, 1)
-footerText.BackgroundTransparency = 1
-footerText.Font = PIXEL_FONT
-footerText.Text = "As entidades serão destacadas com contorno para facilitar a visualização."
-footerText.TextColor3 = Color3.fromRGB(205, 205, 212)
-footerText.TextSize = 8
-footerText.TextWrapped = true
-footerText.TextXAlignment = Enum.TextXAlignment.Left
-footerText.ZIndex = 10
-footerText.Parent = footerNote
+Create("TextLabel", NoteBox, {
+	Name = "NoteLabel",
+	Size = UDim2.new(1, -32, 1, -4),
+	Position = UDim2.new(0, 28, 0, 2),
+	BackgroundTransparency = 1,
+	Text = "As entidades serão destacadas com contorno para facilitar a visualização.",
+	TextColor3 = Color3.fromRGB(235, 235, 235),
+	TextSize = 8,
+	Font = PIXEL_FONT,
+	TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Center,
+	ZIndex = 13
+})
 
 ----------------------------------------------------------------------
--- ENCERRAMENTO COMPLETO DO SCRIPT (DUPLO CLIQUE / DUPLO TOQUE RÁPIDO)
+-- ENCERRAMENTO TOTAL NO DUPLO CLIQUE / DUPLO TOQUE NO BOTÃO EXTERNO
 ----------------------------------------------------------------------
 local function destroyScriptCompletely()
 	if State.Encerrado then return end
@@ -474,6 +460,8 @@ local function destroyScriptCompletely()
 	State.Bosses = false
 	State.Todos = false
 	State.MenuAberto = false
+
+	PlayClickSound()
 
 	for _, conn in ipairs(connections) do
 		if conn and conn.Connected then
@@ -492,8 +480,8 @@ local function destroyScriptCompletely()
 		espFolder:Destroy()
 	end
 
-	if screenGui and screenGui.Parent then
-		screenGui:Destroy()
+	if ScreenGui and ScreenGui.Parent then
+		ScreenGui:Destroy()
 	end
 end
 
@@ -501,8 +489,8 @@ local lastTapTime = 0
 local DOUBLE_TAP_WINDOW = 0.35
 local singleTapTimer = nil
 
-makeDraggable(headerSection, mainFrame)
-makeDraggable(externalButton, externalButton, function()
+makeDraggable(TopHeader, MainFrame)
+makeDraggable(ExternalBtn, ExternalBtn, function()
 	if State.Encerrado then return end
 
 	local now = os.clock()
@@ -522,15 +510,16 @@ makeDraggable(externalButton, externalButton, function()
 		singleTapTimer = task.delay(DOUBLE_TAP_WINDOW, function()
 			singleTapTimer = nil
 			if not State.Encerrado then
+				PlayClickSound()
 				State.MenuAberto = not State.MenuAberto
-				mainFrame.Visible = State.MenuAberto
+				MainFrame.Visible = State.MenuAberto
 			end
 		end)
 	end
 end)
 
 ----------------------------------------------------------------------
--- DETECÇÃO UNIVERSAL DE NPCS (PASSIVOS, HOSTIS/FARM E BOSSES)
+-- DETECÇÃO UNIVERSAL DE NPCS E ESP (BORDA BRANCA FINA)
 ----------------------------------------------------------------------
 local function isPlayerModel(model)
 	if Players:GetPlayerFromCharacter(model) ~= nil then
@@ -620,7 +609,7 @@ local function classifyNPC(model)
 	local isBossByStats = (maxHealth >= 15000) or (maxDimension >= 12 and maxHealth > 500)
 
 	if isBossByKeyword or isBossByStats then
-		return "Bosses", 100
+		return "Bosses", nil
 	end
 
 	local promptFound = hasInteractionPrompt(model)
@@ -639,9 +628,6 @@ local function classifyNPC(model)
 	return "Passivos", hpVal
 end
 
-----------------------------------------------------------------------
--- ESP COM BORDA BRANCA FINA E RÓTULOS SOLICITADOS
-----------------------------------------------------------------------
 local function formatEspText(category, hpValue)
 	if category == "Passivos" then
 		local hp = hpValue or 100
@@ -678,31 +664,27 @@ local function attachESP(model, category, hpValue)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "ParanormalTag"
 	billboard.Adornee = adorneePart
-	billboard.Size = UDim2.new(0, 210, 0, 24)
+	billboard.Size = UDim2.new(0, 215, 0, 24)
 	billboard.StudsOffset = Vector3.new(0, 2.7, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 350
 	billboard.Parent = espFolder
 
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 1, 0)
-	label.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-	label.BackgroundTransparency = 0.25
-	label.Font = PIXEL_FONT
-	label.TextSize = 9.5
-	label.TextColor3 = Color3.fromRGB(255, 255, 255)
-	label.TextScaled = false
-	label.Parent = billboard
-
-	local lCorner = Instance.new("UICorner")
-	lCorner.CornerRadius = UDim.new(0, 5)
-	lCorner.Parent = label
-
-	local lStroke = Instance.new("UIStroke")
-	lStroke.Color = Color3.fromRGB(255, 255, 255)
-	lStroke.Thickness = 0.8
-	lStroke.Transparency = 0.35
-	lStroke.Parent = label
+	local label = Create("TextLabel", billboard, {
+		Name = "TagLabel",
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 0.25,
+		Font = PIXEL_FONT,
+		TextSize = 9,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextScaled = false,
+		ZIndex = 10
+	}, 5, {
+		Color = Color3.fromRGB(255, 255, 255),
+		Thickness = 0.8,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	})
 
 	trackedModels[model] = {
 		Highlight = highlight,
@@ -753,7 +735,6 @@ refreshAllVisuals = function()
 	end
 end
 
--- Escuta novos NPCs spawnados em tempo real
 trackConnection(Workspace.DescendantAdded:Connect(function(descendant)
 	if State.Encerrado then return end
 	if descendant:IsA("Model") then
@@ -768,9 +749,8 @@ trackConnection(Workspace.DescendantAdded:Connect(function(descendant)
 	end
 end))
 
--- Reavalia periodicamente para pegar mudanças de estado
 task.spawn(function()
-	while not State.Encerrado and screenGui.Parent do
+	while not State.Encerrado and ScreenGui.Parent do
 		scanWorkspace()
 		refreshAllVisuals()
 		task.wait(2.5)
