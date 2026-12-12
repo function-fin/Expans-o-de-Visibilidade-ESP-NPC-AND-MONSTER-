@@ -10,6 +10,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local PREVIEW_IMAGE_ID = "rbxassetid://73392452778730"
 local TOGGLE_BUTTON_IMAGE_ID = "rbxassetid://102171223014145"
+local PIXEL_FONT = Enum.Font.Arcade
 
 -- Limpa instância anterior se o script for reexecutado
 local existingGui = LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("ParanormalVisibilityUI")
@@ -109,7 +110,7 @@ local function makeDraggable(dragHandle, targetFrame, onTapCallback)
 end
 
 ----------------------------------------------------------------------
--- CONSTRUÇÃO DA INTERFACE (FIEL À IMAGEM)
+-- CONSTRUÇÃO DA INTERFACE (FIEL À IMAGEM + FONTE ARCADE PIXEL)
 ----------------------------------------------------------------------
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "ParanormalVisibilityUI"
@@ -207,10 +208,10 @@ local titleLabel = Instance.new("TextLabel")
 titleLabel.Size = UDim2.new(1, -16, 0, 21)
 titleLabel.Position = UDim2.new(0, 13, 0, 3)
 titleLabel.BackgroundTransparency = 1
-titleLabel.Font = Enum.Font.GothamBold
+titleLabel.Font = PIXEL_FONT
 titleLabel.Text = "Expansão de Visibilidade Paranormal"
 titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-titleLabel.TextSize = 14.5
+titleLabel.TextSize = 13
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.ZIndex = 9
 titleLabel.Parent = dragBar
@@ -219,10 +220,10 @@ local subtitleLabel = Instance.new("TextLabel")
 subtitleLabel.Size = UDim2.new(1, -10, 0, 28)
 subtitleLabel.Position = UDim2.new(0, 5, 0, 25)
 subtitleLabel.BackgroundTransparency = 1
-subtitleLabel.Font = Enum.Font.Gotham
+subtitleLabel.Font = PIXEL_FONT
 subtitleLabel.Text = "Revele todas as criaturas e NPCs do jogo ao ativar as funções. Identifique e visualize NPCs inofensivos, passivos e hostis de farm."
 subtitleLabel.TextColor3 = Color3.fromRGB(190, 190, 198)
-subtitleLabel.TextSize = 9.6
+subtitleLabel.TextSize = 8.5
 subtitleLabel.TextWrapped = true
 subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 subtitleLabel.TextYAlignment = Enum.TextYAlignment.Top
@@ -276,10 +277,10 @@ local function createToggleRow(order, titleText, descText, stateKey, onToggleCha
 	rTitle.Size = UDim2.new(1, -72, 0, 15)
 	rTitle.Position = UDim2.new(0, 14, 0, 4)
 	rTitle.BackgroundTransparency = 1
-	rTitle.Font = Enum.Font.GothamBold
+	rTitle.Font = PIXEL_FONT
 	rTitle.Text = titleText
 	rTitle.TextColor3 = Color3.fromRGB(250, 250, 252)
-	rTitle.TextSize = 10.8
+	rTitle.TextSize = 10
 	rTitle.TextXAlignment = Enum.TextXAlignment.Left
 	rTitle.ZIndex = 10
 	rTitle.Parent = row
@@ -288,15 +289,15 @@ local function createToggleRow(order, titleText, descText, stateKey, onToggleCha
 	rDesc.Size = UDim2.new(1, -72, 0, 14)
 	rDesc.Position = UDim2.new(0, 14, 0, 19.5)
 	rDesc.BackgroundTransparency = 1
-	rDesc.Font = Enum.Font.Gotham
+	rDesc.Font = PIXEL_FONT
 	rDesc.Text = descText
 	rDesc.TextColor3 = Color3.fromRGB(165, 165, 174)
-	rDesc.TextSize = 9
+	rDesc.TextSize = 8
 	rDesc.TextXAlignment = Enum.TextXAlignment.Left
 	rDesc.ZIndex = 10
 	rDesc.Parent = row
 
-	-- Switch visual à direita (pílula com círculo branco)
+	-- Switch visual à direita
 	local switchBg = Instance.new("Frame")
 	switchBg.Size = UDim2.new(0, 42, 0, 20)
 	switchBg.Position = UDim2.new(1, -50, 0.5, -10)
@@ -413,8 +414,8 @@ infoBadge.Size = UDim2.new(0, 16, 0, 16)
 infoBadge.Position = UDim2.new(0, 8, 0.5, -8)
 infoBadge.BackgroundColor3 = Color3.fromRGB(245, 245, 250)
 infoBadge.Text = "i"
-infoBadge.Font = Enum.Font.GothamBold
-infoBadge.TextSize = 11
+infoBadge.Font = PIXEL_FONT
+infoBadge.TextSize = 10
 infoBadge.TextColor3 = Color3.fromRGB(10, 10, 14)
 infoBadge.ZIndex = 10
 infoBadge.Parent = footerNote
@@ -427,15 +428,16 @@ local footerText = Instance.new("TextLabel")
 footerText.Size = UDim2.new(1, -32, 1, -2)
 footerText.Position = UDim2.new(0, 30, 0, 1)
 footerText.BackgroundTransparency = 1
-footerText.Font = Enum.Font.Gotham
+footerText.Font = PIXEL_FONT
 footerText.Text = "As entidades serão destacadas com contorno para facilitar a visualização."
 footerText.TextColor3 = Color3.fromRGB(190, 190, 198)
-footerText.TextSize = 9.2
+footerText.TextSize = 8
+footerText.TextWrapped = true
 footerText.TextXAlignment = Enum.TextXAlignment.Left
 footerText.ZIndex = 10
 footerText.Parent = footerNote
 
--- Coluna Direita (Caixa de Pré-Visualização com imagem 73392452778730)
+-- Coluna Direita (Caixa de Pré-Visualização com imagem 73392452778730 limpa)
 local rightColumn = Instance.new("Frame")
 rightColumn.Name = "RightPreviewColumn"
 rightColumn.Size = UDim2.new(0.395, -2, 1, -8)
@@ -469,29 +471,6 @@ previewImage.Parent = rightColumn
 local previewArtCorner = Instance.new("UICorner")
 previewArtCorner.CornerRadius = UDim.new(0, 6)
 previewArtCorner.Parent = previewImage
-
-local previewBadge = Instance.new("TextLabel")
-previewBadge.Name = "PreviewTag"
-previewBadge.Size = UDim2.new(0, 88, 0, 20)
-previewBadge.Position = UDim2.new(1, -95, 0, 9)
-previewBadge.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-previewBadge.BackgroundTransparency = 0.18
-previewBadge.Font = Enum.Font.GothamMedium
-previewBadge.Text = "Pré-Visualização"
-previewBadge.TextColor3 = Color3.fromRGB(245, 245, 250)
-previewBadge.TextSize = 9.5
-previewBadge.ZIndex = 10
-previewBadge.Parent = rightColumn
-
-local badgeTagCorner = Instance.new("UICorner")
-badgeTagCorner.CornerRadius = UDim.new(0, 5)
-badgeTagCorner.Parent = previewBadge
-
-local badgeTagStroke = Instance.new("UIStroke")
-badgeTagStroke.Color = Color3.fromRGB(220, 220, 228)
-badgeTagStroke.Thickness = 1
-badgeTagStroke.Transparency = 0.35
-badgeTagStroke.Parent = previewBadge
 
 ----------------------------------------------------------------------
 -- ENCERRAMENTO COMPLETO DO SCRIPT (DUPLO CLIQUE / DUPLO TOQUE RÁPIDO)
@@ -696,7 +675,6 @@ local function attachESP(model, category, hpValue)
 	local adorneePart = model:FindFirstChild("Head") or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
 	if not adorneePart then return end
 
-	-- Apenas borda branca fina ao redor da figura (sem preenchimento colorido)
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "ParanormalWhiteBorder"
 	highlight.Adornee = model
@@ -709,7 +687,7 @@ local function attachESP(model, category, hpValue)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "ParanormalTag"
 	billboard.Adornee = adorneePart
-	billboard.Size = UDim2.new(0, 195, 0, 24)
+	billboard.Size = UDim2.new(0, 210, 0, 24)
 	billboard.StudsOffset = Vector3.new(0, 2.7, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 350
@@ -719,8 +697,8 @@ local function attachESP(model, category, hpValue)
 	label.Size = UDim2.new(1, 0, 1, 0)
 	label.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
 	label.BackgroundTransparency = 0.25
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 10.5
+	label.Font = PIXEL_FONT
+	label.TextSize = 9.5
 	label.TextColor3 = Color3.fromRGB(255, 255, 255)
 	label.TextScaled = false
 	label.Parent = billboard
