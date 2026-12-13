@@ -12,7 +12,9 @@ local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
 local PREVIEW_ASSET_ID = "rbxassetid://73392452778730"
-local EXTERNAL_BTN_ID = "rbxassetid://102171223014145"
+local EXTERNAL_BTN_ID = "rbxassetid://110936173682752"
+local CLOSE_MODAL_BTN_ID = "rbxassetid://129423512956533"
+local CONFIRM_ICON_ID = "rbxassetid://71647592856738"
 local CLICK_SOUND_ID = "rbxassetid://118415301510285"
 local PIXEL_FONT = Enum.Font.Arcade
 
@@ -41,11 +43,13 @@ local function Create(className, parent, props, corner, stroke)
 end
 
 local targetParent = (pcall(function() return CoreGui end) and CoreGui) or PlayerGui
-if targetParent:FindFirstChild("ParanormalVisibility_UI") then
-	targetParent.ParanormalVisibility_UI:Destroy()
-end
-if PlayerGui:FindFirstChild("ParanormalVisibility_UI") then
-	PlayerGui.ParanormalVisibility_UI:Destroy()
+for _, name in ipairs({ "ParanormalVisibility_UI", "ConfirmCloseUI_SPWN" }) do
+	if targetParent:FindFirstChild(name) then
+		targetParent[name]:Destroy()
+	end
+	if PlayerGui:FindFirstChild(name) then
+		PlayerGui[name]:Destroy()
+	end
 end
 
 local existingEspFolder = Workspace:FindFirstChild("ParanormalVisibilityESP_Folder")
@@ -62,7 +66,8 @@ local State = {
 	Hostis = false,
 	Bosses = false,
 	Todos = false,
-	MenuAberto = true,
+	MenuAberto = false, -- Inicia fechado ao executar o script
+	ConfirmAberto = false,
 	Encerrado = false,
 }
 
@@ -80,17 +85,25 @@ local ScreenGui = Create("ScreenGui", targetParent, {
 	Name = "ParanormalVisibility_UI",
 	ResetOnSpawn = false,
 	IgnoreGuiInset = true,
-	DisplayOrder = 9999,
+	DisplayOrder = 1,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+})
+
+local ConfirmGui = Create("ScreenGui", targetParent, {
+	Name = "ConfirmCloseUI_SPWN",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 2,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 })
 
 local UiScale = Instance.new("UIScale", ScreenGui)
+local ConfirmUiScale = Instance.new("UIScale", ConfirmGui)
+
 local function UpdateUIScale()
-	if not UserInputService.TouchEnabled then
-		UiScale.Scale = 1.9
-	else
-		UiScale.Scale = 1.0
-	end
+	local isTouch = UserInputService.TouchEnabled
+	UiScale.Scale = isTouch and 1.0 or 1.9
+	ConfirmUiScale.Scale = isTouch and 1.0 or 1.45
 end
 trackConnection(UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(UpdateUIScale))
 UpdateUIScale()
@@ -109,9 +122,9 @@ local function PlayClickSound()
 end
 
 ----------------------------------------------------------------------
--- ARRASTE ISOLADO DA CÂMERA (MOBILE E PC) + TOQUE / DUPLO TOQUE
+-- ARRASTE ISOLADO DA CÂMERA (MOBILE E PC) + TOQUE SIMPLES
 ----------------------------------------------------------------------
-local function makeDraggable(dragHandle, targetFrame, onTapCallback)
+local function makeDraggable(dragHandle, targetFrame, scaleProvider, onTapCallback, canDragCheck)
 	local dragging = false
 	local moved = false
 	local dragStart = Vector2.zero
@@ -123,10 +136,12 @@ local function makeDraggable(dragHandle, targetFrame, onTapCallback)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			if activeInput ~= nil then return end
 			activeInput = input
-			dragging = true
 			moved = false
 			dragStart = Vector2.new(input.Position.X, input.Position.Y)
 			startPos = targetFrame.Position
+
+			local allowDrag = (not canDragCheck) or canDragCheck()
+			dragging = allowDrag
 
 			local endConn
 			endConn = input.Changed:Connect(function()
@@ -147,15 +162,16 @@ local function makeDraggable(dragHandle, targetFrame, onTapCallback)
 	end))
 
 	trackConnection(UserInputService.InputChanged:Connect(function(input)
-		if State.Encerrado or not dragging or input ~= activeInput then return end
+		if State.Encerrado or input ~= activeInput then return end
 		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 			local currentPos = Vector2.new(input.Position.X, input.Position.Y)
 			local delta = currentPos - dragStart
 			if delta.Magnitude > 6 then
 				moved = true
 			end
-			if moved then
-				local scaleFactor = UiScale and UiScale.Scale or 1
+			if dragging and moved and ((not canDragCheck) or canDragCheck()) then
+				local scaleObj = scaleProvider and scaleProvider()
+				local scaleFactor = (scaleObj and scaleObj.Scale) or 1
 				targetFrame.Position = UDim2.new(
 					startPos.X.Scale,
 					startPos.X.Offset + (delta.X / scaleFactor),
@@ -168,11 +184,11 @@ local function makeDraggable(dragHandle, targetFrame, onTapCallback)
 end
 
 ----------------------------------------------------------------------
--- BOTÃO EXTERNO FLUTUANTE (MAIOR, SEM FUNDO DE CAIXA)
+-- BOTÃO EXTERNO FLUTUANTE (MENOR, SEM FUNDO DE CAIXA)
 ----------------------------------------------------------------------
 local ExternalBtn = Create("ImageButton", ScreenGui, {
 	Name = "ExternalToggleBtn",
-	Size = UDim2.new(0, 74, 0, 74),
+	Size = UDim2.new(0, 58, 0, 58),
 	Position = UDim2.new(0.03, 0, 0.35, 0),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
@@ -182,7 +198,7 @@ local ExternalBtn = Create("ImageButton", ScreenGui, {
 })
 
 ----------------------------------------------------------------------
--- JANELA PRINCIPAL (PROPORÇÕES 420x310 - ORGANIZAÇÃO LIMPA)
+-- JANELA PRINCIPAL (PROPORÇÕES 420x310 - INICIA FECHADA)
 ----------------------------------------------------------------------
 local MainFrame = Create("Frame", ScreenGui, {
 	Name = "MainFrame",
@@ -192,6 +208,7 @@ local MainFrame = Create("Frame", ScreenGui, {
 	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
 	BorderSizePixel = 0,
 	Active = true,
+	Visible = false,
 	ZIndex = 10
 }, 8, {
 	Color = Color3.fromRGB(255, 255, 255),
@@ -210,16 +227,27 @@ local TopHeader = Create("Frame", MainFrame, {
 
 local HeaderTitle = Create("TextLabel", TopHeader, {
 	Name = "HeaderTitle",
-	Size = UDim2.new(1, 0, 1, 0),
+	Size = UDim2.new(1, -44, 1, 0),
 	Position = UDim2.new(0, 0, 0, 0),
 	BackgroundTransparency = 1,
 	Text = "INSPECIONAR Entities",
 	TextColor3 = Color3.fromRGB(255, 255, 255),
-	TextSize = 24,
+	TextSize = 23,
 	Font = PIXEL_FONT,
 	TextXAlignment = Enum.TextXAlignment.Center,
 	TextYAlignment = Enum.TextYAlignment.Center,
 	ZIndex = 12
+})
+
+local OpenClosePromptBtn = Create("ImageButton", TopHeader, {
+	Name = "OpenClosePromptBtn",
+	Size = UDim2.new(0, 30, 0, 30),
+	Position = UDim2.new(1, -32, 0.5, -15),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Image = CLOSE_MODAL_BTN_ID,
+	ScaleType = Enum.ScaleType.Fit,
+	ZIndex = 14
 })
 
 Create("Frame", MainFrame, {
@@ -454,7 +482,98 @@ Create("TextLabel", NoteBox, {
 })
 
 ----------------------------------------------------------------------
--- ENCERRAMENTO TOTAL NO DUPLO CLIQUE / DUPLO TOQUE NO BOTÃO EXTERNO
+-- MINI INTERFACE DE CONFIRMAÇÃO PARA FECHAR O SCRIPT (DISPLAY 2)
+----------------------------------------------------------------------
+local ConfirmFrame = Create("Frame", ConfirmGui, {
+	Name = "MainFrame",
+	Size = UDim2.fromOffset(315, 145),
+	Position = UDim2.fromScale(0.5, 0.5),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundColor3 = Color3.new(0, 0, 0),
+	BorderSizePixel = 0,
+	Active = true,
+	Visible = false
+}, 10, {
+	Color = Color3.new(1, 1, 1),
+	Thickness = 2.5,
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+})
+
+local ConfirmTop = Create("Frame", ConfirmFrame, {
+	Name = "Top",
+	Size = UDim2.new(1, -20, 0, 82),
+	Position = UDim2.fromOffset(10, 10),
+	BackgroundTransparency = 1
+})
+
+Create("ImageLabel", ConfirmTop, {
+	Name = "ConfirmIcon",
+	Size = UDim2.fromOffset(62, 62),
+	Position = UDim2.new(0, 8, 0.5, 0),
+	AnchorPoint = Vector2.new(0, 0.5),
+	BackgroundTransparency = 1,
+	Image = CONFIRM_ICON_ID,
+	ScaleType = Enum.ScaleType.Fit
+})
+
+Create("Frame", ConfirmTop, {
+	Name = "Divider",
+	Size = UDim2.fromOffset(2, 68),
+	Position = UDim2.new(0, 82, 0.5, 0),
+	AnchorPoint = Vector2.new(0, 0.5),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0
+})
+
+Create("TextLabel", ConfirmTop, {
+	Name = "ConfirmText",
+	Size = UDim2.new(1, -94, 1, 0),
+	Position = UDim2.fromOffset(92, 0),
+	BackgroundTransparency = 1,
+	Text = "Deseja fechar\no script?",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = PIXEL_FONT,
+	TextSize = 22,
+	TextWrapped = true
+})
+
+local function makeConfirmButton(name, text, pos, anchor, onClick)
+	local btn = Create("TextButton", ConfirmFrame, {
+		Name = name,
+		Size = UDim2.fromOffset(138, 34),
+		Position = pos,
+		AnchorPoint = anchor,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BorderSizePixel = 0,
+		Text = text,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = PIXEL_FONT,
+		TextSize = 21,
+		AutoButtonColor = false
+	}, 6, {
+		Color = Color3.new(1, 1, 1),
+		Thickness = 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	})
+
+	local function setState(inverted)
+		btn.BackgroundColor3 = inverted and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
+		btn.TextColor3 = inverted and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+	end
+
+	trackConnection(btn.MouseButton1Down:Connect(function() setState(true) end))
+	trackConnection(btn.MouseButton1Up:Connect(function() setState(false) end))
+	trackConnection(btn.MouseLeave:Connect(function() setState(false) end))
+	trackConnection(btn.MouseButton1Click:Connect(function()
+		if State.Encerrado then return end
+		PlayClickSound()
+		onClick()
+	end))
+	return btn
+end
+
+----------------------------------------------------------------------
+-- ENCERRAMENTO TOTAL VIA BOTÃO "SIM"
 ----------------------------------------------------------------------
 local function cleanupEntryVisuals(entry)
 	if not entry then return end
@@ -472,8 +591,7 @@ local function destroyScriptCompletely()
 	State.Bosses = false
 	State.Todos = false
 	State.MenuAberto = false
-
-	PlayClickSound()
+	State.ConfirmAberto = false
 
 	for _, conn in ipairs(connections) do
 		if conn and conn.Connected then
@@ -493,42 +611,46 @@ local function destroyScriptCompletely()
 		espFolder:Destroy()
 	end
 
+	if ConfirmGui and ConfirmGui.Parent then
+		ConfirmGui:Destroy()
+	end
+
 	if ScreenGui and ScreenGui.Parent then
 		ScreenGui:Destroy()
 	end
 end
 
-local lastTapTime = 0
-local DOUBLE_TAP_WINDOW = 0.35
-local singleTapTimer = nil
+makeConfirmButton("YesButton", "SIM", UDim2.new(0, 12, 1, -12), Vector2.new(0, 1), function()
+	destroyScriptCompletely()
+end)
 
-makeDraggable(TopHeader, MainFrame)
-makeDraggable(ExternalBtn, ExternalBtn, function()
+makeConfirmButton("NoButton", "NÃO", UDim2.new(1, -12, 1, -12), Vector2.new(1, 1), function()
+	State.ConfirmAberto = false
+	ConfirmFrame.Visible = false
+end)
+
+trackConnection(OpenClosePromptBtn.MouseButton1Click:Connect(function()
 	if State.Encerrado then return end
+	PlayClickSound()
+	State.ConfirmAberto = not State.ConfirmAberto
+	ConfirmFrame.Visible = State.ConfirmAberto
+end))
 
-	local now = os.clock()
-	local isDoubleTap = (now - lastTapTime) <= DOUBLE_TAP_WINDOW
-	lastTapTime = now
+makeDraggable(TopHeader, MainFrame, function() return UiScale end)
+makeDraggable(ConfirmFrame, ConfirmFrame, function() return ConfirmUiScale end)
 
-	if isDoubleTap then
-		if singleTapTimer then
-			task.cancel(singleTapTimer)
-			singleTapTimer = nil
-		end
-		destroyScriptCompletely()
-	else
-		if singleTapTimer then
-			task.cancel(singleTapTimer)
-		end
-		singleTapTimer = task.delay(DOUBLE_TAP_WINDOW, function()
-			singleTapTimer = nil
-			if not State.Encerrado then
-				PlayClickSound()
-				State.MenuAberto = not State.MenuAberto
-				MainFrame.Visible = State.MenuAberto
-			end
-		end)
+-- Botão externo: arrasta apenas quando a interface principal estiver fechada/minimizada
+makeDraggable(ExternalBtn, ExternalBtn, function() return UiScale end, function()
+	if State.Encerrado then return end
+	PlayClickSound()
+	State.MenuAberto = not State.MenuAberto
+	MainFrame.Visible = State.MenuAberto
+	if not State.MenuAberto then
+		State.ConfirmAberto = false
+		ConfirmFrame.Visible = false
 	end
+end, function()
+	return not State.MenuAberto
 end)
 
 ----------------------------------------------------------------------
