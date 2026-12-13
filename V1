@@ -18,9 +18,11 @@ local CONFIRM_ICON_ID = "rbxassetid://71647592856738"
 local CLICK_SOUND_ID = "rbxassetid://118415301510285"
 local PIXEL_FONT = Enum.Font.Arcade
 
--- Limite de distância (em studs) para o Monstro exibir também o pilar de luz até os céus
+-- Alcance e feixe de luz para Monstros
 local MONSTER_BEAM_DISTANCE = 140
 local MONSTER_BEAM_HEIGHT = 950
+local MONSTER_MAX_DETECTION_RANGE = 2500
+local ESP_BILLBOARD_MAX_DISTANCE = 2500
 
 local function Create(className, parent, props, corner, stroke)
 	local obj = Instance.new(className)
@@ -66,13 +68,13 @@ local State = {
 	Hostis = false,
 	Bosses = false,
 	Todos = false,
-	MenuAberto = false, -- Inicia fechado ao executar o script
+	MenuAberto = false,
 	ConfirmAberto = false,
 	Encerrado = false,
 }
 
 local toggleVisualUpdaters = {}
-local trackedModels = {} -- [Model] = { Highlight, Billboard, PillLabel, ArrowLabel, BeamPart, BeamOutline, Category, HpValue }
+local trackedModels = {} -- [Model] = { Highlight, Billboard, PillLabel, DistPill, DistLabel, ArrowLabel, BeamPart, BeamOutline, Category, HpValue }
 local movementMemory = {} -- [Model] = { AnchorPos, LastPos, MaxSpan, TotalTravel }
 local connections = {}
 
@@ -639,7 +641,6 @@ end))
 makeDraggable(TopHeader, MainFrame, function() return UiScale end)
 makeDraggable(ConfirmFrame, ConfirmFrame, function() return ConfirmUiScale end)
 
--- Botão externo: arrasta apenas quando a interface principal estiver fechada/minimizada
 makeDraggable(ExternalBtn, ExternalBtn, function() return UiScale end, function()
 	if State.Encerrado then return end
 	PlayClickSound()
@@ -764,7 +765,7 @@ local function updateMovementProfile(model, rootPart)
 	end
 
 	local stepDist = (currentPos - mem.LastPos).Magnitude
-	if stepDist > 0.35 and stepDist < 250 then
+	if stepDist > 0.35 and stepDist < 300 then
 		mem.TotalTravel += stepDist
 	end
 	mem.LastPos = currentPos
@@ -788,7 +789,7 @@ local function classifyNPC(model)
 	local maxHealth = humanoid.MaxHealth or 100
 	local walkSpeed = humanoid.WalkSpeed or 0
 	local mem = updateMovementProfile(model, rootPart)
-	local roamingFreely = (mem.MaxSpan >= 42) or (mem.TotalTravel >= 85)
+	local roamingFreely = (mem.MaxSpan >= 28) or (mem.TotalTravel >= 55)
 
 	local promptFound = hasInteractionPrompt(model)
 	local combatFound = hasCombatIndicators(model)
@@ -820,7 +821,7 @@ local function formatCategoryBadge(category, hpValue)
 		end
 		return "( HOSTIL ) HP"
 	elseif category == "Bosses" then
-		return "( MONSTRO )"
+		return "< MONSTRO >"
 	end
 	return "( INOFENSIVO )"
 end
@@ -877,10 +878,10 @@ local function attachESP(model, category, hpValue)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "ParanormalTag"
 	billboard.Adornee = adorneePart
-	billboard.Size = UDim2.new(0, 190, 0, 42)
-	billboard.StudsOffset = Vector3.new(0, 3.0, 0)
+	billboard.Size = UDim2.new(0, 210, 0, 64)
+	billboard.StudsOffset = Vector3.new(0, 3.2, 0)
 	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 450
+	billboard.MaxDistance = ESP_BILLBOARD_MAX_DISTANCE
 	billboard.Parent = espFolder
 
 	local pill = Create("Frame", billboard, {
@@ -908,6 +909,32 @@ local function attachESP(model, category, hpValue)
 		ZIndex = 11
 	})
 
+	local distPill = Create("Frame", billboard, {
+		Name = "DistancePill",
+		Size = UDim2.new(0.84, 0, 0, 18),
+		Position = UDim2.new(0.08, 0, 0, 26),
+		BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = 0.05,
+		Visible = false,
+		ZIndex = 10
+	}, 9, {
+		Color = Color3.fromRGB(255, 255, 255),
+		Thickness = 1.2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	})
+
+	local distLabel = Create("TextLabel", distPill, {
+		Name = "DistanceText",
+		Size = UDim2.new(1, -6, 1, 0),
+		Position = UDim2.new(0, 3, 0, 0),
+		BackgroundTransparency = 1,
+		Font = PIXEL_FONT,
+		TextSize = 8.0,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextScaled = false,
+		ZIndex = 11
+	})
+
 	local arrowLabel = Create("TextLabel", billboard, {
 		Name = "PointerArrow",
 		Size = UDim2.new(0, 16, 0, 14),
@@ -929,6 +956,8 @@ local function attachESP(model, category, hpValue)
 		Highlight = highlight,
 		Billboard = billboard,
 		PillLabel = pillLabel,
+		DistPill = distPill,
+		DistLabel = distLabel,
 		ArrowLabel = arrowLabel,
 		BeamPart = beamCore,
 		BeamOutline = beamBorder,
@@ -956,6 +985,17 @@ local function updateEntryProximity(model, entry, shouldShow)
 		return
 	end
 
+	local rootPart = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
+	local dist = rootPart and (rootPart.Position - getReferencePosition()).Magnitude or 0
+
+	if entry.Category == "Bosses" and dist > MONSTER_MAX_DETECTION_RANGE then
+		entry.Highlight.Enabled = false
+		entry.Billboard.Enabled = false
+		if entry.BeamPart then entry.BeamPart.Transparency = 1 end
+		if entry.BeamOutline then entry.BeamOutline.Transparency = 1 end
+		return
+	end
+
 	entry.Highlight.Enabled = true
 	entry.Billboard.Enabled = true
 	entry.Highlight.FillTransparency = 1
@@ -963,12 +1003,16 @@ local function updateEntryProximity(model, entry, shouldShow)
 	entry.Highlight.OutlineTransparency = 0.08
 	entry.PillLabel.Text = formatCategoryBadge(entry.Category, entry.HpValue)
 
-	local rootPart = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
 	local showSkyBeam = false
 
 	if entry.Category == "Bosses" and rootPart then
-		local dist = (rootPart.Position - getReferencePosition()).Magnitude
+		entry.DistPill.Visible = true
+		entry.DistLabel.Text = "DISTÂNCIA: " .. tostring(math.floor(dist + 0.5)) .. " STUDS"
+		entry.ArrowLabel.Position = UDim2.new(0.5, -8, 0, 46)
 		showSkyBeam = (dist >= MONSTER_BEAM_DISTANCE)
+	else
+		entry.DistPill.Visible = false
+		entry.ArrowLabel.Position = UDim2.new(0.5, -8, 0, 25)
 	end
 
 	if showSkyBeam and rootPart then
@@ -1049,7 +1093,7 @@ task.spawn(function()
 	while not State.Encerrado and ScreenGui.Parent do
 		scanWorkspace()
 		refreshAllVisuals()
-		task.wait(2.5)
+		task.wait(1.5)
 	end
 end)
 
